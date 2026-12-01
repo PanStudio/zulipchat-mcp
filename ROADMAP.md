@@ -7,7 +7,7 @@
 ## v0.8.1
 
 - Export for PanCode (`--client pancode`) and ship the PanHub pack `pancode/`;
-  the `clio-coder` export client is removed.
+  the former PanCode export client name is removed.
 - Speak PanCode's ACP names in the agent bridge; the known agent `pancode` runs
   `pancode acp`.
 

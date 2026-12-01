@@ -109,7 +109,7 @@ with a distinct `--server-id`; repeated exports merge into the same
 `.pancode/mcp.yaml` and leave other servers unchanged:
 
 ```bash
-for org in grc chronolog; do
+for org in acme globex; do
   uvx --from zulipchat-mcp zulipchat-mcp-integrate export --client pancode \
     --output-dir /absolute/path/to/project --server-id "zulipchat-$org" \
     --zulip-config-file "$HOME/.zuliprc-$org" --extended-tools

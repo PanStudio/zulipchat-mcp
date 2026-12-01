@@ -197,7 +197,7 @@ def test_pancode_exports_classify_every_tool_from_its_annotations(tmp_path, exte
 
 
 def test_server_ids_let_one_host_config_declare_several_organizations(tmp_path):
-    for org in ("grc", "chronolog"):
+    for org in ("acme", "globex"):
         export_agent_package(
             tmp_path,
             client="pancode",
@@ -206,22 +206,22 @@ def test_server_ids_let_one_host_config_declare_several_organizations(tmp_path):
         )
     servers = yaml.safe_load((tmp_path / ".pancode/mcp.yaml").read_text())["servers"]
     assert [server["id"] for server in servers] == [
-        "zulipchat-grc",
-        "zulipchat-chronolog",
+        "zulipchat-acme",
+        "zulipchat-globex",
     ]
-    assert servers[1]["args"][2] == "/home/test/.zuliprc-chronolog"
+    assert servers[1]["args"][2] == "/home/test/.zuliprc-globex"
 
     export_agent_package(
         tmp_path,
         client="codex",
-        zulip_config_file="/home/test/.zuliprc-grc",
-        server_id="zulipchat-grc",
+        zulip_config_file="/home/test/.zuliprc-acme",
+        server_id="zulipchat-acme",
     )
     codex = _parse((tmp_path / ".codex/config.toml").read_text(), ".toml")
-    assert list(codex["mcp_servers"]) == ["zulipchat-grc"]
+    assert list(codex["mcp_servers"]) == ["zulipchat-acme"]
 
 
-@pytest.mark.parametrize("server_id", ["", "Zulip", "-grc", "a" * 33, "grc/../x"])
+@pytest.mark.parametrize("server_id", ["", "Zulip", "-acme", "a" * 33, "acme/../x"])
 def test_invalid_server_ids_are_rejected_before_writing(tmp_path, server_id):
     with pytest.raises(ValueError, match="Server id"):
         export_agent_package(

@@ -66,6 +66,6 @@ local machine details into Zulip unless the owner asked for them.
 ## Organizations and hosts
 
 Each server process serves one Zulip organization; hosts may declare several
-under ids such as `zulipchat-grc`. Use the one the user names and confirm with
+under ids such as `zulipchat-acme`. Use the one the user names and confirm with
 `server_info`. In PanCode, find tools with `gateway(op="find",
 server=SERVER_ID)`, inspect with `describe`, then `call`.
