@@ -3,10 +3,10 @@
 Run the examples below with `uvx --from zulipchat-mcp zulipchat-mcp-integrate`,
 or with `uv run zulipchat-mcp-integrate` from a source checkout.
 
-Four bundled skills provide ordinary Zulip operations, topic-bound session
-control, deliberate notifications, and a bounded work loop. They use the
+One bundled Agent Skill, `zulipchat`, covers ordinary Zulip messaging and
+reading and handing a conversation to an agent bot. It uses the
 [Agent Skills format](https://agentskills.io/specification), with `name` and
-`description` frontmatter. The server exposes their content as immutable MCP
+`description` frontmatter. The server exposes its content as immutable MCP
 Resources. On MCP 2026-07-28 it also advertises
 `io.modelcontextprotocol/skills` and implements `skills/list` and `skills/get`
 under [SEP-2640](https://modelcontextprotocol.io/extensions/skills).
@@ -30,7 +30,7 @@ Use absolute credential paths because client process arguments do not expand
 
 | Client target | MCP configuration | Skill directory | Activation |
 | --- | --- | --- | --- |
-| `claude-code` | `.mcp.json`, `.claude/settings.json` | `.claude/skills` | Claude MCP approval and native lifecycle hooks |
+| `claude-code` | `.mcp.json` | `.claude/skills` | Claude MCP approval |
 | `codex` | `.codex/config.toml` | `.agents/skills` | Trust the project and enable its MCP configuration in Codex |
 | `opencode` | `opencode.json` | `.opencode/skills` | Enable the local server; existing JSONC requires manual snippet merge |
 | `copilot` | `.mcp.json` | `.github/skills` | Copilot CLI repository trust and MCP policy |
@@ -44,9 +44,6 @@ to change an existing Zulip server declaration without `--force`. User-edited
 skill files also require `--force`. Every conflict and symlink is checked before
 writing. Configuration serialization can reformat JSON/TOML/YAML and removes
 TOML/YAML comments; use `print` and merge manually when comments matter.
-Claude credential replacement recognizes exact exporter-owned hook commands.
-If a custom wrapper or edited command references the Zulip hook, export refuses
-ambiguous ownership even with `--force`; review that command and merge it manually.
 Individual replacements are atomic; an I/O failure may still interrupt a
 multi-file export. The exporter does not alter host trust or install anything.
 
@@ -68,8 +65,7 @@ Agent Plugin and runs its MCP declaration only after operator trust; see the
 Antigravity use the native configuration/skill exports; a portable package
 does not establish that they have a plugin installer for this specification.
 
-Claude Code plugin mode retains its native `.claude-plugin/plugin.json`,
-`.mcp.json`, hooks, skills, and session subagent. Those lifecycle hooks are
-Claude-specific. Other hosts follow the skills explicitly and retain their
-own scheduling and permission policies. None of these local packages is a
+Claude Code plugin mode writes its native `.claude-plugin/plugin.json`,
+`.mcp.json` and `skills/zulipchat/SKILL.md`, with no hooks or subagents. Every
+host keeps its own scheduling and permission policies. None of these local packages is a
 published marketplace listing.
