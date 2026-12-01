@@ -117,7 +117,7 @@ def main() -> int:
         return 1
 
     root = Path(__file__).parent.parent
-    # integrations/ holds the host templates; pancode/ is the PanHub pack.
+    # integrations/ holds the host templates; pancode/ is the Agent Plugin.
     template_files = sorted(
         path
         for directory in ("integrations", "pancode")

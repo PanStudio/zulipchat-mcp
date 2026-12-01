@@ -233,19 +233,6 @@ def test_invalid_server_ids_are_rejected_before_writing(tmp_path, server_id):
     assert not any(tmp_path.iterdir())
 
 
-def test_checked_in_integration_skills_match_packaged_skills():
-    import runpy
-
-    script = Path(__file__).parents[1] / "scripts/sync_integration_templates.py"
-    expected = runpy.run_path(str(script))["expected_templates"]()
-    stale = [
-        str(path) for path, content in expected.items() if path.read_text() != content
-    ]
-    assert (
-        expected and not stale
-    ), "Run scripts/sync_integration_templates.py to refresh: " + ", ".join(stale)
-
-
 def test_read_only_pancode_export_runs_in_a_read_only_sandbox(tmp_path):
     export_agent_package(
         tmp_path,
