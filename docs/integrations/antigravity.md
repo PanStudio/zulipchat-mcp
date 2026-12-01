@@ -31,4 +31,4 @@ Append `"--extended-tools"` to `args`.
 ## Notes
 
 - Verify exact file path and key names against your Antigravity build.
-- Template package: `integrations/antigravity/`.
+- Template: `integrations/generic/mcpServers.fragment.json`, merged into Antigravity's `mcp_config.json`.

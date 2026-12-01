@@ -109,7 +109,7 @@ with a distinct `--server-id`; repeated exports merge into the same
 `.pancode/mcp.yaml` and leave other servers unchanged:
 
 ```bash
-for org in grc chronolog; do
+for org in acme globex; do
   uvx --from zulipchat-mcp zulipchat-mcp-integrate export --client pancode \
     --output-dir /absolute/path/to/project --server-id "zulipchat-$org" \
     --zulip-config-file "$HOME/.zuliprc-$org" --extended-tools
@@ -162,15 +162,17 @@ From a running PanCode session, `teleport_chat(agent="pancode", message=...,
 session_id=...)` hands the conversation to that bot; the owner continues it in
 a DM with the bot.
 
-## PanHub pack
+## Agent Plugin
 
-The repository's `pancode/` directory is the PanHub pack: an Agent Plugins
+The repository's `pancode/` directory is its Agent Plugin: an Agent Plugins
 1.0.0 package whose `plugin.json` declares `extensions["dev.pancode"]` and
 whose `mcp.json` carries PanCode's `timeoutMs` and `toolActionClasses`. It
 names `~/.zuliprc`, which the server expands itself, so it holds no user path.
 `scripts/sync_integration_templates.py` regenerates it from the exporter, and
-its `--check` fails on any stale, missing or extra file. To install the pack
-from a checkout:
+its `--check` fails on any stale, missing or extra file. It is the only
+checked-in copy of the `zulipchat` Agent Skill outside the Python package. The
+hub lists it as the community pack `plugin:zulipchat`. To install it from a
+checkout:
 
 ```bash
 pancode hub validate ./pancode

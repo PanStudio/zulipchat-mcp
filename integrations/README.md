@@ -8,33 +8,31 @@ Each package includes:
 - Client-specific config template(s)
 - Optional install helper script
 
-Some packages also include richer scaffolds. Claude Code now ships:
+The templates carry no copy of the `zulipchat` Agent Skill. Its one checked-in
+copy outside the package is the repository's Agent Plugin, `pancode/` at the
+root. To get native configuration with the skill for Claude Code, Codex,
+OpenCode, Copilot CLI, VS Code, Antigravity CLI or PanCode, export it:
 
-- standalone `.claude/` assets with hooks, skills, and subagents
-- a shareable Claude plugin template
-- `uvx --from zulipchat-mcp zulipchat-mcp-integrate export --client claude-code`
-  for local export
+```bash
+uvx --from zulipchat-mcp zulipchat-mcp-integrate export --client claude-code \
+  --output-dir /absolute/path/to/project --zulip-config-file ~/.zuliprc
+```
 
-Native configuration plus four Agent Skills can also be exported for Codex,
-OpenCode, Copilot CLI, VS Code, Antigravity CLI, and PanCode. `portable/`
-contains a schema-validated Agent Plugins 1.0.0 package. See the
+`portable/` holds the Agent Plugins 1.0.0 manifest and MCP declaration. See the
 [support matrix](../docs/integrations/agent-skills.md) for host-specific activation
 and the distinction between plugin content and MCP execution trust.
 
 ## Clients
 
 - `claude-code/`
-- `gemini-cli/`
 - `codex/`
 - `opencode/`
 - `vscode-copilot/`
-- `cursor/`
-- `windsurf/`
-- `antigravity/`
-- `generic/`
+- `generic/` (also Cursor, Windsurf, Gemini CLI and Antigravity, which read the
+  same `mcpServers` shape)
 - `copilot-cli/`
 - `antigravity-cli/`
-- `pancode/` (the PanCode host template; the PanHub pack is `pancode/` at the
+- `pancode/` (the PanCode host template; the Agent Plugin is `pancode/` at the
   repository root)
 - `portable/`
 

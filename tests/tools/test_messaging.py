@@ -240,9 +240,9 @@ class TestRecipientResolution:
     ROSTER = {
         "result": "success",
         "members": [
-            {"user_id": 7, "full_name": "Jaime Cernuda", "email": "j@x.com"},
+            {"user_id": 7, "full_name": "Jaime Ortiz", "email": "j@x.com"},
             {"user_id": 8, "full_name": "Jamie Lee", "email": "jl@x.com"},
-            {"user_id": 9, "full_name": "Anthony Kougkas", "email": "a@x.com"},
+            {"user_id": 9, "full_name": "Andrew Park", "email": "a@x.com"},
             {"user_id": 10, "full_name": "Anna Smith", "email": "an@x.com"},
             {"user_id": 11, "full_name": "Old Hand", "is_active": False},
         ],

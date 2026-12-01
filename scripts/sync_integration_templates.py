@@ -1,7 +1,7 @@
-"""Rewrite or check the skill copies under integrations/ and the pancode/ pack.
+"""Rewrite or check pancode/, the repository's Agent Plugin.
 
-The packaged skills and the exporter are canonical. The pack at pancode/ is
-the PanCode plugin export with the zuliprc path left for the server to expand:
+The packaged Agent Skill and the exporter are canonical. pancode/ is the
+PanCode plugin export with the zuliprc path left for the server to expand:
 
     zulipchat-mcp-integrate export --client pancode --mode plugin \\
         --tool-profile full --zulip-config-file '~/.zuliprc' --output-dir pancode
@@ -17,18 +17,9 @@ from pathlib import Path
 
 from zulipchat_mcp.integrations.agent_package import pancode_plugin_files
 from zulipchat_mcp.integrations.registry import _build_base_config
-from zulipchat_mcp.skill_content import skill_files
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK_ZULIPRC = "~/.zuliprc"
-
-
-def expected_templates() -> dict[Path, str]:
-    canonical = skill_files()
-    return {
-        path: canonical[f"{path.parent.name}/SKILL.md"]
-        for path in sorted((ROOT / "integrations").rglob("skills/*/SKILL.md"))
-    }
 
 
 def expected_pack() -> dict[str, str]:
@@ -64,21 +55,11 @@ def main() -> None:
     parser.add_argument("--pack-dir", type=Path, default=ROOT / "pancode")
     args = parser.parse_args()
     pack_dir = args.pack_dir.resolve()
-    stale = [
-        path
-        for path, content in expected_templates().items()
-        if path.read_text(encoding="utf-8") != content
-    ]
     problems = pack_problems(pack_dir)
     if args.check:
-        for path in stale:
-            print(f"stale: {path.relative_to(ROOT)}")
         for problem, relative in problems:
             print(f"{problem}: {pack_dir / relative}")
-        sys.exit(1 if stale or problems else 0)
-    for path in stale:
-        path.write_text(expected_templates()[path], encoding="utf-8")
-        print(f"updated: {path.relative_to(ROOT)}")
+        sys.exit(1 if problems else 0)
     expected = expected_pack()
     for problem, relative in problems:
         path = pack_dir / relative

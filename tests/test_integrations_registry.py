@@ -175,12 +175,12 @@ def test_export_claude_code_standalone_merges_mcp_json(monkeypatch, capsys, tmp_
             "--zulip-config-file",
             "/home/test/.zuliprc",
             "--server-id",
-            "zulipchat-grc",
+            "zulipchat-acme",
         ],
     )
     assert json.loads(capsys.readouterr().out)["status"] == "success"
     servers = json.loads((tmp_path / ".mcp.json").read_text())["mcpServers"]
-    assert set(servers) == {"other", "zulipchat-grc"}
+    assert set(servers) == {"other", "zulipchat-acme"}
     assert (tmp_path / ".claude/skills/zulipchat/SKILL.md").exists()
     assert not (tmp_path / ".claude/settings.json").exists()
 

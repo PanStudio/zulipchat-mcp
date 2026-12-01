@@ -293,7 +293,7 @@ def main() -> None:
         default="zulipchat",
         help=(
             "MCP server name in the host configuration (default: zulipchat). "
-            "Use one id per Zulip organization, e.g. zulipchat-grc."
+            "Use one id per Zulip organization, e.g. zulipchat-acme."
         ),
     )
     print_parser.add_argument(
@@ -348,7 +348,7 @@ def main() -> None:
         default="zulipchat",
         help=(
             "MCP server name in the host configuration (default: zulipchat). "
-            "Use one id per Zulip organization, e.g. zulipchat-grc."
+            "Use one id per Zulip organization, e.g. zulipchat-acme."
         ),
     )
     export_parser.add_argument("--force", action="store_true")

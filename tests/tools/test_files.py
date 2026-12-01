@@ -402,7 +402,7 @@ class TestFilesTools:
         """Test download with an absolute URL."""
         client = mock_deps
         client.base_url = "https://zulip"
-        file_url = "https://grc.zulipchat.com/user_uploads/43617/path/file.txt"
+        file_url = "https://example.zulipchat.com/user_uploads/43617/path/file.txt"
 
         result = await download_file(file_id=file_url)
 

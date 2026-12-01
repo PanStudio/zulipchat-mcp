@@ -8,7 +8,7 @@
     "zulip"
   ],
   "icon": "https://raw.githubusercontent.com/PanStudio/zulipchat-mcp/main/docs/assets/zulipchat-mcp-icon.svg",
-  "description": "Generic MCP stdio server template for clients using mcpServers.",
+  "description": "MCP stdio server template for clients using mcpServers, including Cursor, Windsurf, Gemini CLI and Antigravity.",
   "documentation": "https://github.com/PanStudio/zulipchat-mcp/blob/main/docs/integrations/generic.md",
   "repository": "https://github.com/PanStudio/zulipchat-mcp",
   "version": "0.8.3"

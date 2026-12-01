@@ -60,10 +60,10 @@ uv run zulipchat-mcp-integrate export --client codex --mode plugin \
 
 For every target except Claude Code, plugin mode produces the same
 [Agent Plugins 1.0.0](https://agent-plugins.org/) layout: root `plugin.json`,
-root `mcp.json`, and four `skills/<name>/SKILL.md` files. The manifest and MCP
+root `mcp.json`, and the `skills/zulipchat/SKILL.md` Agent Skill. The manifest and MCP
 declarations are validated against the published schemas. Codex recognizes
-this portable format. PanCode installs the `--client pancode` package as a
-PanHub pack and runs its MCP declaration only after operator trust; see the
+this portable format. PanCode installs the `--client pancode` package as an
+Agent Plugin and runs its MCP declaration only after operator trust; see the
 [PanCode guide](pancode.md). OpenCode and
 Antigravity use the native configuration/skill exports; a portable package
 does not establish that they have a plugin installer for this specification.
