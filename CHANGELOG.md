@@ -17,6 +17,7 @@ All notable changes to ZulipChat MCP are documented in this file.
 - Every argument of every tool has a description and a bound (string length, list size or numeric range), and every tool declares an output schema; a contract test enforces both.
 - Message text written by other people is fenced as external content in each result's text block; structured content is unchanged.
 - `server_info` reports the package version. The server advertises its icon. `server.json` no longer lists a localhost `remotes` entry, and core mode is described as 13 tools.
+- The checked-in templates under `integrations/` no longer carry copies of the `zulipchat` Agent Skill; `zulipchat-mcp-integrate export` still writes it, and `pancode/`, the repository's Agent Plugin, is the one checked-in copy outside the package. The `integrations/cursor`, `windsurf`, `gemini-cli` and `antigravity` templates are folded into `integrations/generic/mcpServers.fragment.json`, which they duplicated.
 
 ### Added
 - PanCode exports declare `toolPathArguments` (`upload_file.file_path` read, `download_file.download_path` write), so PanCode checks those paths against its own read scope and write roots before a call reaches the server.

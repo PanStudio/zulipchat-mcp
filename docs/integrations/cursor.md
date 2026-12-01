@@ -26,4 +26,4 @@ Append `"--extended-tools"` to `args`.
 ## Notes
 
 - Cursor CLI MCP management is available in recent builds (`cursor-agent mcp ...`).
-- Template package: `integrations/cursor/`.
+- Template: `integrations/generic/mcpServers.fragment.json`, merged into `~/.cursor/mcp.json`.

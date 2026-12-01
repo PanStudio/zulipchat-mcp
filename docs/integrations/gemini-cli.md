@@ -30,4 +30,4 @@ Add `--extended-tools` in `args`.
 ## Notes
 
 - Gemini CLI supports MCP server management commands such as `gemini mcp add` and `gemini mcp list`.
-- Template package: `integrations/gemini-cli/`.
+- Template: `integrations/generic/mcpServers.fragment.json`, merged into the `mcpServers` key of `~/.gemini/settings.json`.

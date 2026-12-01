@@ -26,4 +26,4 @@ Append `"--extended-tools"` to `args`.
 ## Notes
 
 - Windsurf documents MCP setup through `mcp_config.json`.
-- Template package: `integrations/windsurf/`.
+- Template: `integrations/generic/mcpServers.fragment.json`, merged into `~/.codeium/windsurf/mcp_config.json`.

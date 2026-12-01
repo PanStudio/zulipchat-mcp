@@ -25,14 +25,11 @@ and the distinction between plugin content and MCP execution trust.
 ## Clients
 
 - `claude-code/`
-- `gemini-cli/`
 - `codex/`
 - `opencode/`
 - `vscode-copilot/`
-- `cursor/`
-- `windsurf/`
-- `antigravity/`
-- `generic/`
+- `generic/` (also Cursor, Windsurf, Gemini CLI and Antigravity, which read the
+  same `mcpServers` shape)
 - `copilot-cli/`
 - `antigravity-cli/`
 - `pancode/` (the PanCode host template; the Agent Plugin is `pancode/` at the
