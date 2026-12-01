@@ -418,6 +418,7 @@ def test_pancode_pack_matches_the_exporter_and_validates(tmp_path):
     }
     schema = Path(__file__).parent / "fixtures/agent-plugins-1.0.0/plugin.schema.json"
     jsonschema.Draft202012Validator(json.loads(schema.read_text())).validate(manifest)
+    assert "$schema" not in json.loads(pack["mcp.json"])
 
     script = root / "scripts/sync_integration_templates.py"
     assert runpy.run_path(str(script))["pack_problems"](root / "pancode") == []
