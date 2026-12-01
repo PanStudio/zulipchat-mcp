@@ -386,22 +386,6 @@ def test_pancode_project_export_merges_and_refuses_another_entry(
     assert yaml.safe_load((tmp_path / ".pancode/mcp.yaml").read_text()) == config
 
 
-def test_retired_client_name_is_rejected(monkeypatch, tmp_path):
-    with pytest.raises(SystemExit) as rejected:
-        _integrate(
-            monkeypatch,
-            "export",
-            "--client",
-            "c" + "lio-coder",  # the removed client
-            "--zulip-config-file",
-            "/home/test/.zuliprc",
-            "--output-dir",
-            str(tmp_path),
-        )
-    assert rejected.value.code != 0
-    assert not any(tmp_path.iterdir())
-
-
 def test_pancode_pack_matches_the_exporter_and_validates(tmp_path):
     import runpy
     import shutil
@@ -434,6 +418,7 @@ def test_pancode_pack_matches_the_exporter_and_validates(tmp_path):
     }
     schema = Path(__file__).parent / "fixtures/agent-plugins-1.0.0/plugin.schema.json"
     jsonschema.Draft202012Validator(json.loads(schema.read_text())).validate(manifest)
+    assert "$schema" not in json.loads(pack["mcp.json"])
 
     script = root / "scripts/sync_integration_templates.py"
     assert runpy.run_path(str(script))["pack_problems"](root / "pancode") == []

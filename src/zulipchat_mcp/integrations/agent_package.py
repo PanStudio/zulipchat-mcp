@@ -65,8 +65,9 @@ def portable_plugin_files(
         "keywords": ["zulip", "mcp", "chatops", "agent-skills"],
         **({"extensions": extensions} if extensions else {}),
     }
+    # Host fields such as PanCode's timeoutMs fall outside the published schema.
     mcp = {
-        "$schema": MCP_SCHEMA,
+        **({} if host_fields else {"$schema": MCP_SCHEMA}),
         "mcpServers": {server_id: {"type": "stdio", **base, **(host_fields or {})}},
     }
     return {
