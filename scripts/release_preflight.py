@@ -104,6 +104,14 @@ def _check_server_json(version: str) -> list[CheckResult]:
     ]
 
 
+def _check_citation_version(version: str) -> CheckResult:
+    content = _read_text(ROOT / "CITATION.cff")
+    actual = _extract_first(r'^version: "([^"]+)"', content)
+    passed = actual == version
+    detail = f"CITATION.cff version={actual!r}"
+    return CheckResult("CITATION.cff version matches", passed, detail)
+
+
 def _check_changelog(version: str) -> CheckResult:
     content = _read_text(ROOT / "CHANGELOG.md")
     patterns = [
@@ -274,6 +282,7 @@ def main() -> None:
     results.append(_check_pyproject_version(args.version))
     results.append(_check_init_version(args.version))
     results.extend(_check_server_json(args.version))
+    results.append(_check_citation_version(args.version))
     results.append(_check_changelog(args.version))
     results.append(_check_required_scripts())
     results.append(_check_uvx_package_sources())

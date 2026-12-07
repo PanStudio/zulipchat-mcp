@@ -75,7 +75,9 @@ uv run python scripts/bump_version.py X.Y.Z
 
 This updates scripted version locations. Manually audit Markdown and packaging
 metadata for stale version references. Catalogs, package metadata, and plugin
-manifest versions are now included in the version script and release preflight.
+manifest versions are now included in the version script and release preflight. It also sets
+`version` and `date-released` in `CITATION.cff` to the new version and today's date;
+run it on the day you tag, or correct the date before tagging.
 
 ### 4. Update Release Notes
 
@@ -138,7 +140,7 @@ Generated artifacts must not be staged: `dist/`, `htmlcov/`, `.coverage*`, and
 ```bash
 git diff --stat
 git status --short
-git add AGENTS.md CHANGELOG.md CLAUDE.md ROADMAP.md pyproject.toml \
+git add AGENTS.md CHANGELOG.md CITATION.cff CLAUDE.md ROADMAP.md pyproject.toml \
   server.json uv.lock src/zulipchat_mcp tests scripts .github docs README.md \
   CONTRIBUTING.md RELEASING.md
 git status --short
