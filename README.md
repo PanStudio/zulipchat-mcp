@@ -326,6 +326,10 @@ Built on [FastMCP](https://github.com/PrefectHQ/fastmcp) with async-first design
 
 Full policy: [PRIVACY.md](PRIVACY.md)
 
+## Citing
+
+To cite ZulipChat MCP in your work, use GitHub's **Cite this repository** button on [the repository page](https://github.com/PanStudio/zulipchat-mcp). It gives APA and BibTeX entries from the repository's `CITATION.cff`.
+
 ## License
 
 MIT — See [LICENSE](LICENSE)
@@ -342,7 +346,7 @@ MIT — See [LICENSE](LICENSE)
 
 ---
 
-Part of Anthony Kougkas's agentic engineering work: [akougkas.io/work/agentic-engineering](https://akougkas.io/work/agentic-engineering/)
+Part of PanStudio. Questions: contact@pancode.dev
 
 <div align="center">
   <sub>Built for the Zulip community</sub>

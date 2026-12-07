@@ -11,6 +11,7 @@ import argparse
 import re
 import sys
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 
@@ -52,6 +53,16 @@ VERSION_UPDATES: list[VersionUpdate] = [
         "ROADMAP.md",
         r"## v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)? \(Current",
         "## v{version} (Current",
+    ),
+    VersionUpdate(
+        "CITATION.cff",
+        r'(?m)^version: "[^"]*"',
+        'version: "{version}"',
+    ),
+    VersionUpdate(
+        "CITATION.cff",
+        r'(?m)^date-released: "[^"]*"',
+        'date-released: "{date}"',
     ),
     VersionUpdate(
         "server.json",
@@ -143,6 +154,7 @@ def main() -> int:
     ]
     updates = [*VERSION_UPDATES, *integration_updates, *pin_updates]
     version = args.version
+    today = date.today().isoformat()
 
     print(f"Bumping version to {version}")
     if args.dry_run:
@@ -154,7 +166,7 @@ def main() -> int:
 
     for item in updates:
         filepath = root / item.file_path
-        replacement = item.replacement_template.format(version=version)
+        replacement = item.replacement_template.format(version=version, date=today)
 
         ok, _ = update_file(filepath, item.pattern, replacement, args.dry_run)
         if ok:
