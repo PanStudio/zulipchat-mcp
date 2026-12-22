@@ -12,6 +12,7 @@ from ..config import ConfigManager
 from ..utils.narrow_helpers import wire_narrow
 from .api_budget import PoliteZulipClient as Client
 from .cache import StreamCache, UserCache
+from .policy import policy
 from .snapshots import ReadSnapshots, invalidate_realm_snapshots
 
 OUTBOUND_CLIENT_NAME = "zulipchat-mcp"
@@ -95,7 +96,9 @@ class ZulipClientWrapper:
         # Cache data belongs to this authenticated client, never another identity.
         self.user_cache = UserCache()
         self.stream_cache = StreamCache()
-        principal = f"{self._base_url}\n{self.current_email}\n{self.identity}"
+        # Reads made under --public-only never share a cache with full reads.
+        scope = "public" if policy.public_only else "all"
+        principal = f"{self._base_url}\n{self.current_email}\n{self.identity}\n{scope}"
         self.read_snapshots = ReadSnapshots(
             hashlib.sha256(principal.encode()).hexdigest(), self._base_url
         )

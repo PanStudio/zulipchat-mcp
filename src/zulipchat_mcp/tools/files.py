@@ -21,6 +21,7 @@ from pydantic import Field
 
 from ..config import get_client
 from ..core.errors import api_error, internal_error, tool_error
+from ..core.policy import policy
 from ..core.security import (
     PathOutsideRoot,
     contained_path,
@@ -516,6 +517,12 @@ async def download_file(
     ] = None,
 ) -> dict[str, Any]:
     """Resolve a Zulip file's download URL, or save the file to a new local path."""
+    if policy.public_only:
+        return tool_error(
+            "This server reads public channels only (--public-only); a file may "
+            "come from a private conversation",
+            "PUBLIC_ONLY",
+        )
     client = get_client()
     try:
         download_url = await asyncio.to_thread(_resolve_file_url, client, file_id)

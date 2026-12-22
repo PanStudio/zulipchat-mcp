@@ -48,7 +48,9 @@ _MENTION = re.compile(r"@(?=\*)")
 
 
 def silence_mentions(text: str) -> str:
-    """Make every mention silent outside code blocks, so the text pings nobody."""
-    parts = text.split("```")
-    parts[::2] = [_MENTION.sub("@_", part) for part in parts[::2]]
-    return "```".join(parts)
+    """Make every mention silent, so the text pings nobody.
+
+    Code blocks get no exception: a spoiler or an unclosed fence looks like one
+    and its mentions are live.
+    """
+    return _MENTION.sub("@_", text)

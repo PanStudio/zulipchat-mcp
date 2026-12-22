@@ -10,6 +10,7 @@ from pydantic import Field
 from .. import __version__
 from ..config import get_client, get_config_manager, set_current_identity
 from ..core.errors import internal_error, tool_error
+from ..core.policy import policy
 from ..core.security import local_access_allowed
 
 
@@ -93,4 +94,9 @@ async def server_info() -> dict[str, Any]:
             "dual_identity",
         ],
         "zulip_site": account.site,
+        "limits": {
+            "public_channels_only": policy.public_only,
+            "mass_mentions_allowed": policy.allow_mass_mentions,
+        },
+        "change_log": str(policy.change_log) if policy.change_log else None,
     }

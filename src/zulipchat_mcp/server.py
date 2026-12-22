@@ -10,6 +10,7 @@ from mcp.types import Icon
 
 from . import __version__
 from .config import init_config_manager
+from .core.policy import policy
 from .core.security import set_file_root, set_unsafe_mode
 from .core.skills import register_skills
 from .core.snapshots import configure_snapshot_root
@@ -41,10 +42,10 @@ SERVER_ICON = Icon(
 )
 
 
-def account_cache_dir(fingerprint: str) -> Path:
-    """Per-account cache shared by every server process for that account."""
+def account_dir(fingerprint: str) -> Path:
+    """State shared by every server process for one account."""
     base = os.getenv("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(base) / "zulipchat-mcp" / "accounts" / fingerprint / "cache"
+    return Path(base) / "zulipchat-mcp" / "accounts" / fingerprint
 
 
 def main() -> None:
@@ -105,11 +106,24 @@ def main() -> None:
         ),
     )
     parser.add_argument(
+        "--public-only",
+        action="store_true",
+        help=(
+            "Read public channels only: direct messages, private channels, drafts "
+            "and files never reach the agent. It can still send."
+        ),
+    )
+    parser.add_argument(
+        "--allow-mass-mentions",
+        action="store_true",
+        help="Allow @**all**, @**channel** and @**topic**, which notify everyone.",
+    )
+    parser.add_argument(
         "--ephemeral-state",
         action="store_true",
         help=(
-            "Write no files: read caches stay in memory. For hosts that run the "
-            "server where the state directory is not writable, such as a "
+            "Write no files: read caches stay in memory and changes are not "
+            "logged. For hosts that run the server where the state directory is not writable, such as a "
             "sandboxed worker."
         ),
     )
@@ -202,7 +216,8 @@ def main() -> None:
 
     logger.info("Configuration loaded successfully")
 
-    # Set global safety mode context
+    policy.allow_mass_mentions = args.allow_mass_mentions
+    policy.public_only = args.public_only
     set_unsafe_mode(args.unsafe)
     if args.file_root and not os.path.isdir(os.path.expanduser(args.file_root)):
         logger.error("--file-root %s is not a directory", args.file_root)
@@ -217,7 +232,8 @@ def main() -> None:
         except ValueError as error:
             logger.error(str(error))
             raise SystemExit(1) from error
-        configure_snapshot_root(account_cache_dir(fingerprint))
+        configure_snapshot_root(account_dir(fingerprint) / "cache")
+        policy.change_log = account_dir(fingerprint) / "changes.jsonl"
 
     # HTTP transport auth: require an explicit bearer token when binding
     # beyond localhost unless the operator opts out with a loopback bind.

@@ -18,6 +18,9 @@ from uuid import uuid4
 
 import requests
 import zulip
+from zulip import API_VERSTRING
+
+from .policy import guarded
 
 
 def principal_key(site: str, email: str) -> tuple[str, str]:
@@ -262,6 +265,23 @@ class PoliteZulipClient(zulip.Client):
         files: list[IO[Any]] | None = None,
         timeout: float | None = None,
     ) -> dict[str, Any]:
+        def query(
+            method: str, endpoint: str, request: Mapping[str, Any]
+        ) -> dict[str, Any]:
+            url = API_VERSTRING + endpoint
+            return self._query(request, url, method, longpolling, files, timeout)
+
+        return guarded(query, method, url.removeprefix(API_VERSTRING), orig_request)
+
+    def _query(
+        self,
+        request: Mapping[str, Any],
+        url: str,
+        method: str,
+        longpolling: bool,
+        files: list[IO[Any]] | None,
+        timeout: float | None,
+    ) -> dict[str, Any]:
         if self._budget is None:
             self._budget = shared_budget(self.base_url, self.email)
         error = self._budget.admit()
@@ -270,7 +290,7 @@ class PoliteZulipClient(zulip.Client):
         self._state.error = None
         self.retry_on_errors = False
         result = super().do_api_query(
-            orig_request,
+            request,
             url,
             method=method,
             longpolling=False,
