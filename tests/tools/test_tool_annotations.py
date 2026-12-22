@@ -43,7 +43,6 @@ IDEMPOTENT_WRITES = {
     "update_status",
     "manage_user_mute",
     "manage_message_flags",
-    "update_message_flags_for_narrow",
     "switch_identity",
     "get_events",
     "deregister_events",
@@ -85,7 +84,7 @@ async def _annotations(
 
 
 @pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
-@pytest.mark.parametrize(("extended", "count"), [(False, 13), (True, 53)])
+@pytest.mark.parametrize(("extended", "count"), [(False, 15), (True, 54)])
 async def test_every_tool_advertises_complete_annotations(mode, extended, count):
     wire = await _annotations(extended=extended, read_only=False, mode=mode)
     assert len(wire) == count
@@ -95,7 +94,7 @@ async def test_every_tool_advertises_complete_annotations(mode, extended, count)
 
 
 @pytest.mark.parametrize("mode", ["legacy", "2026-07-28"])
-@pytest.mark.parametrize(("extended", "count"), [(False, 7), (True, 23)])
+@pytest.mark.parametrize(("extended", "count"), [(False, 9), (True, 25)])
 async def test_read_only_hint_is_exactly_the_read_only_profile(mode, extended, count):
     full = await _annotations(extended=extended, read_only=False, mode=mode)
     read_only_hinted = {n for n, d in full.items() if d["readOnlyHint"]}

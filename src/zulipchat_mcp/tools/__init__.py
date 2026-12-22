@@ -19,6 +19,8 @@ CORE_TOOLS = (
     "add_reaction",
     "get_message",
     "search_messages",
+    "catch_up",
+    "open_link",
     "get_streams",
     "get_stream_topics",
     "resolve_user",
@@ -31,6 +33,7 @@ CORE_TOOLS = (
 
 def register_core_tools(mcp: FastMCP) -> None:
     """Register the default tool surface."""
+    from .conversations import catch_up, open_link
     from .emoji_messaging import add_reaction
     from .handoff import ask_owner, teleport_chat
     from .mark_messaging import manage_message_flags
@@ -119,6 +122,31 @@ def register_core_tools(mcp: FastMCP) -> None:
             "manage_message_flags for that."
         ),
         title="Search messages",
+    )
+
+    register_tool(
+        mcp,
+        catch_up,
+        name="catch_up",
+        description=(
+            "Show what is unread in Zulip, grouped by conversation: how many "
+            "messages, whether you were mentioned and the latest one, with "
+            'direct messages and mentions first. Start here for "what did I '
+            'miss"; read a conversation with search_messages. Marks nothing read.'
+        ),
+        title="Catch up on unread",
+    )
+    register_tool(
+        mcp,
+        open_link,
+        name="open_link",
+        description=(
+            "Read the Zulip conversation behind a pasted link: the messages "
+            "around the one it points at (linked=true), or the latest ones for a "
+            "topic or channel link. Follows messages whose topic was moved or "
+            "renamed. Only links to the connected organization work."
+        ),
+        title="Open Zulip link",
     )
 
     # Agent bots: hand a conversation to Zulip, or ask the owner from inside one.
@@ -259,7 +287,6 @@ def register_extended_tools(mcp: FastMCP) -> None:
     from .mark_messaging import (
         get_read_receipts,
         mark_all_messages,
-        update_message_flags_for_narrow,
     )
     from .messaging import cross_post_message
     from .schedule_messaging import (
@@ -548,21 +575,6 @@ def register_extended_tools(mcp: FastMCP) -> None:
         destructive=True,
         idempotent=True,
     )
-    register_tool(
-        mcp,
-        update_message_flags_for_narrow,
-        name="update_message_flags_for_narrow",
-        description=(
-            "Set or clear a flag on a window of up to 2,001 Zulip messages in "
-            "a narrow, counted from anchor. Returns processed_count, "
-            "first_processed_id, last_processed_id and found_oldest/found_newest; "
-            "for more, call again anchored at last_processed_id. For a whole channel or "
-            "topic use manage_message_flags."
-        ),
-        title="Update message flags for narrow",
-        idempotent=True,
-    )
-
     # Raw event queues
     register_tool(
         mcp,

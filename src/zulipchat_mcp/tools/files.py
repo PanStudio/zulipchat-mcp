@@ -313,9 +313,6 @@ async def upload_file(
         str | None,
         Field(max_length=255, description="MIME type; guessed from filename."),
     ] = None,
-    chunk_size: Annotated[
-        int, Field(ge=1, description="Unused; accepted for compatibility.")
-    ] = 1048576,
     stream: Annotated[
         str | None,
         Field(

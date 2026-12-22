@@ -88,7 +88,7 @@ async def _smoke_connection(
         if missing:
             raise AssertionError(f"Missing required tools: {missing}")
         expected_count = (
-            (23 if extended else 7) if read_only else (53 if extended else 13)
+            (25 if extended else 9) if read_only else (54 if extended else 15)
         )
         if len(tools) != expected_count:
             raise AssertionError(f"Expected {expected_count} tools, got {len(tools)}")

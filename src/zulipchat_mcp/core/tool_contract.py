@@ -19,6 +19,8 @@ from .errors import tool_error
 CHAT_FIELDS = (
     "message",
     "messages",
+    "conversations",
+    "conversation",
     "events",
     "collected_events",
     "history",
@@ -50,6 +52,8 @@ READ_ONLY_TOOLS = frozenset(
         "server_info",
         "get_message",
         "search_messages",
+        "catch_up",
+        "open_link",
         "get_streams",
         "get_stream_info",
         "get_stream_topics",

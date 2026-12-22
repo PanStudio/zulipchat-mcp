@@ -173,10 +173,6 @@ async def get_events(
     client_gravatar: Annotated[
         bool, Field(description="Omit Gravatar avatar URLs.")
     ] = False,
-    user_client: Annotated[
-        str | None,
-        Field(max_length=100, description="Unused; accepted for compatibility."),
-    ] = None,
     max_events: Annotated[
         int,
         Field(

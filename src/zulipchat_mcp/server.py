@@ -93,7 +93,7 @@ def main() -> None:
     parser.add_argument(
         "--extended-tools",
         action="store_true",
-        help="Register all 53 tools instead of the 13-tool core set.",
+        help="Register every tool instead of the core set.",
     )
     parser.add_argument(
         "--tool-profile",
@@ -295,9 +295,9 @@ def main() -> None:
 
     if extended:
         register_extended_tools(mcp)
-        logger.info("Registered extended tool set (53 tools)")
+        logger.info("Registered every tool")
     else:
-        logger.info("Registered core tool set (13 tools)")
+        logger.info("Registered the core tools")
 
     logger.info("Starting ZulipChat MCP server (transport=%s)...", args.transport)
     if args.transport == "http":
