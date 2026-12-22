@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -93,7 +94,7 @@ async def _smoke_connection(
             raise AssertionError(f"Expected {expected_count} tools, got {len(tools)}")
 
         result = await client.call_tool("server_info", {})
-        data = result.structured_content
+        data = json.loads(result.content[0].text)
         if data["status"] != "success":
             raise AssertionError(f"server_info returned {data['status']!r}")
         if data["version"] != expected_version:
@@ -108,7 +109,7 @@ async def _smoke_connection(
             raise AssertionError("server_info tool count disagrees with discovery")
         if read_only:
             denied = await client.call_tool("send_message", {}, raise_on_error=False)
-            error = (denied.structured_content or {}).get("error") or {}
+            error = json.loads(denied.content[0].text)["error"]
             if not denied.is_error or error.get("code") != "POLICY_DENIED":
                 raise AssertionError("Read-only direct execution was not denied")
             if error.get("retryable") is not False:

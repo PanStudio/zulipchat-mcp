@@ -170,6 +170,5 @@ async def test_every_tool_schema_is_described_bounded_and_typed(mode):
                 "description"
             ), f"{tool.name}.{name} has no description"
             assert _bounded(prop, defs), f"{tool.name}.{name} is unbounded"
-        output = tool.output_schema
-        assert output and output["properties"]["status"]["enum"], tool.name
-        assert "error" in output["properties"], tool.name
+        # A schema would oblige every result to carry structuredContent.
+        assert tool.output_schema is None, tool.name

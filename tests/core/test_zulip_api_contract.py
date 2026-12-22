@@ -6,8 +6,9 @@ from unittest.mock import MagicMock
 import pytest
 from fastmcp import Client, FastMCP
 
+from tests.payload import payload
 from zulipchat_mcp.core.client import ZulipClientWrapper
-from zulipchat_mcp.core.tool_contract import ToolContractMiddleware
+from zulipchat_mcp.core.tool_contract import ToolContractMiddleware, rendered
 from zulipchat_mcp.tools import messaging, stream_management
 
 
@@ -126,7 +127,7 @@ async def test_registered_send_retains_rate_limit_code_and_never_retries(
     }
     monkeypatch.setattr(messaging, "get_client", lambda: upstream)
     server = FastMCP("api-errors")
-    server.tool(messaging.send_message)
+    server.tool(rendered(messaging.send_message), output_schema=None)
     server.add_middleware(ToolContractMiddleware())
     async with Client(server, mode=mode) as client:
         result = await client.call_tool(
@@ -135,9 +136,9 @@ async def test_registered_send_retains_rate_limit_code_and_never_retries(
             raise_on_error=False,
         )
         assert result.is_error
-        assert result.structured_content["error"]["code"] == "RATE_LIMIT_HIT"
-        assert result.structured_content["error"]["retry_after_seconds"] == 29
-        assert result.structured_content["error"]["retryable"] is True
+        assert payload(result)["error"]["code"] == "RATE_LIMIT_HIT"
+        assert payload(result)["error"]["retry_after_seconds"] == 29
+        assert payload(result)["error"]["retryable"] is True
     assert upstream.send_message.call_count == 1
 
 
@@ -157,14 +158,14 @@ async def test_requested_details_are_partial_when_upstream_fails(mode, monkeypat
     }
     monkeypatch.setattr(stream_management, "get_client", lambda: upstream)
     server = FastMCP("stream-detail-outcome")
-    server.tool(stream_management.get_stream_info)
+    server.tool(rendered(stream_management.get_stream_info), output_schema=None)
     server.add_middleware(ToolContractMiddleware())
     async with Client(server, mode=mode) as client:
-        result = (
+        result = payload(
             await client.call_tool(
                 "get_stream_info", {"stream_id": 42, "include_topics": True}
             )
-        ).structured_content
+        )
         assert result["status"] == "partial"
         assert result["name"] == "Demo"
         assert result["errors"][0]["component"] == "topics"

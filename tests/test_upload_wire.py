@@ -8,6 +8,7 @@ from fastmcp import FastMCP
 from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 from starlette.testclient import TestClient
 
+from tests.payload import payload
 from zulipchat_mcp.tools import files
 from zulipchat_mcp.tools.registration import register_tool
 
@@ -66,7 +67,7 @@ def upload(http, **arguments):
         },
     )
     assert response.status_code == 200
-    return response.json()["result"]["structuredContent"]
+    return payload(response.json()["result"])
 
 
 @pytest.mark.parametrize("content", [b"\x00\xff\x80", b"", b"plain text"])

@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.payload import payload
+
 # --- Registration counting infrastructure ---
 
 
@@ -197,7 +199,7 @@ class TestManageMessageFlags:
 
         result = _run(call())
         assert result.is_error
-        assert result.structured_content["error"]["code"] == "INVALID_ARGUMENT"
+        assert payload(result)["error"]["code"] == "INVALID_ARGUMENT"
 
 
 class TestGetUser:

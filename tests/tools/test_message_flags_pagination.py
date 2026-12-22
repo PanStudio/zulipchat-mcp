@@ -6,6 +6,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from fastmcp_tasks import TasksExtension
 
+from tests.payload import payload
 from zulipchat_mcp.tools import (
     mark_messaging,
     register_core_tools,
@@ -72,7 +73,7 @@ async def call_registered(arguments):
         arguments = {k: v for k, v in arguments.items() if k != "scope"}
     async with Client(server, mode="legacy") as client:
         result = await client.call_tool(name, arguments, raise_on_error=False)
-        return result.structured_content
+        return payload(result)
 
 
 @pytest.mark.asyncio

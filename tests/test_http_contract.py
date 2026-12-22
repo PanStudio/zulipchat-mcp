@@ -7,6 +7,8 @@ from fastmcp import FastMCP
 from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 from starlette.testclient import TestClient
 
+from tests.payload import payload
+from zulipchat_mcp.core.tool_contract import rendered
 from zulipchat_mcp.tools import files, system
 
 
@@ -19,9 +21,9 @@ def http_server(monkeypatch):
             tokens={"test-token": {"client_id": "test", "scopes": []}}
         ),
     )
-    mcp.tool(files.upload_file)
-    mcp.tool(files.download_file)
-    mcp.tool(system.switch_identity)
+    mcp.tool(rendered(files.upload_file), output_schema=None)
+    mcp.tool(rendered(files.download_file), output_schema=None)
+    mcp.tool(rendered(system.switch_identity), output_schema=None)
     monkeypatch.setattr(
         files, "get_client", lambda: MagicMock(base_url="https://zulip.example")
     )
@@ -108,7 +110,7 @@ def test_http_tools_reject_server_local_file_paths(http_server, tool, arguments)
         {"Mcp-Name": tool},
     )
     assert response.status_code == 200
-    result = response.json()["result"]["structuredContent"]
+    result = payload(response.json()["result"])
     assert result["status"] == "error"
     assert "Local file paths are disabled over HTTP" in result["error"]["message"]
 
@@ -121,6 +123,6 @@ def test_http_cannot_change_identity_for_other_callers(http_server):
         {"Mcp-Name": "switch_identity"},
     )
     assert response.status_code == 200
-    result = response.json()["result"]["structuredContent"]
+    result = payload(response.json()["result"])
     assert result["status"] == "error"
     assert "only available over stdio" in result["error"]["message"]

@@ -11,38 +11,6 @@ from __future__ import annotations
 
 from typing import Any
 
-ERROR_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "description": "Present when status is error or partial.",
-    "properties": {
-        "code": {
-            "type": "string",
-            "description": "Stable error code, e.g. INVALID_ARGUMENT, NOT_FOUND, "
-            "RATE_LIMIT_HIT, or the code Zulip returned.",
-        },
-        "message": {"type": "string", "description": "What went wrong."},
-        "retryable": {
-            "type": "boolean",
-            "description": "True only when repeating the same call later can "
-            "succeed unchanged.",
-        },
-        "retry_after_seconds": {
-            "type": "number",
-            "description": "How long to wait before retrying.",
-        },
-        "recovery": {
-            "type": "object",
-            "properties": {
-                "tool": {"type": "string", "description": "Tool to call next."},
-                "hint": {"type": "string", "description": "What to do."},
-            },
-            "required": ["hint"],
-        },
-    },
-    "required": ["code", "message", "retryable"],
-    "additionalProperties": True,
-}
-
 
 def error_object(
     message: str,
@@ -124,46 +92,3 @@ def api_error(
         recovery_tool=recovery_tool,
         hint=hint,
     )
-
-
-def normalize_error(data: dict[str, Any]) -> dict[str, Any]:
-    """Bring a legacy error result (string error, error_code, suggestions) to shape.
-
-    Idempotent: a canonical result comes back unchanged.
-    """
-    raw = data.get("error")
-    if isinstance(raw, dict) and {"code", "message", "retryable"} <= raw.keys():
-        return data
-    rest = {
-        k: v
-        for k, v in data.items()
-        if k
-        not in {
-            "error",
-            "error_code",
-            "code",
-            "retryable",
-            "retry_after_seconds",
-            "suggestion",
-            "suggestions",
-        }
-    }
-    source = raw if isinstance(raw, dict) else {}
-    message = str(source.get("message") or raw or data.get("status") or "error")
-    code = source.get("code") or data.get("error_code") or data.get("code")
-    suggestions = source.get("suggestions") or data.get("suggestions")
-    hint = data.get("suggestion") or (
-        "; ".join(map(str, suggestions)) if suggestions else None
-    )
-    recovery = source.get("recovery") if isinstance(source, dict) else None
-    error = error_object(
-        message,
-        str(code) if code else "TOOL_ERROR",
-        retryable=bool(source.get("retryable", data.get("retryable", False))),
-        retry_after_seconds=_seconds(
-            source.get("retry_after_seconds", data.get("retry_after_seconds"))
-        ),
-        recovery_tool=(recovery or {}).get("tool"),
-        hint=(recovery or {}).get("hint") or hint,
-    )
-    return {**rest, "error": error}

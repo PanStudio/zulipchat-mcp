@@ -5,7 +5,8 @@ from unittest.mock import MagicMock
 import pytest
 from fastmcp import Client, FastMCP
 
-from zulipchat_mcp.core.tool_contract import ToolContractMiddleware
+from tests.payload import payload
+from zulipchat_mcp.core.tool_contract import ToolContractMiddleware, rendered
 from zulipchat_mcp.tools import search
 
 
@@ -34,15 +35,15 @@ async def test_registered_search_reports_actual_sample_and_preserves_upstream_er
     }
     monkeypatch.setattr(search, "get_client", lambda: upstream)
     server = FastMCP("search-sample")
-    server.tool(search.search_messages)
+    server.tool(rendered(search.search_messages), output_schema=None)
     server.add_middleware(ToolContractMiddleware())
     async with Client(server, mode=mode) as client:
-        result = (
+        result = payload(
             await client.call_tool(
                 "search_messages",
                 {"limit": 1, "after_time": "2023-11-14T22:13:22Z", "fresh": True},
             )
-        ).structured_content
+        )
         assert result["count"] == 1
         assert result["sample"]["truncated_excerpts"] == 1
         assert result["sample"]["completeness"] == "partial"
@@ -64,6 +65,6 @@ async def test_registered_search_reports_actual_sample_and_preserves_upstream_er
         }
         failed = await client.call_tool("search_messages", {}, raise_on_error=False)
         assert failed.is_error
-        assert failed.structured_content["error"]["code"] == "RATE_LIMIT_HIT"
-        assert failed.structured_content["error"]["retry_after_seconds"] == 28.7
-        assert failed.structured_content["error"]["retryable"] is True
+        assert payload(failed)["error"]["code"] == "RATE_LIMIT_HIT"
+        assert payload(failed)["error"]["retry_after_seconds"] == 28.7
+        assert payload(failed)["error"]["retryable"] is True

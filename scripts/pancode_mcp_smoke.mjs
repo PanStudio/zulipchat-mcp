@@ -152,7 +152,10 @@ async function mcpSmoke() {
 
   const called = await pan(["mcp", "test", "zulipchat", "--call", "server_info", "--call", "get_streams", "--json"]);
   assert.equal(called.ok, true, JSON.stringify(called.calls));
-  const [info, streams] = called.calls.map((call) => call.structuredContent ?? JSON.parse(call.text));
+  const [info, streams] = called.calls.map((call) =>
+    // One line of JSON for tool fields, one inside the fence for Zulip content.
+    Object.assign({}, ...call.text.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line))),
+  );
   assert.equal(info.version, pin);
   assert.equal(info.available_identities.user.email, OWNER.email);
   assert.equal(info.available_identities.user.site, site);
