@@ -4,6 +4,7 @@
 [![CI](https://github.com/PanStudio/zulipchat-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/PanStudio/zulipchat-mcp/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/pypi/pyversions/zulipchat-mcp)](https://pypi.org/project/zulipchat-mcp/)
 [![License](https://img.shields.io/github/license/PanStudio/zulipchat-mcp)](https://github.com/PanStudio/zulipchat-mcp/blob/main/LICENSE)
+[![Glama](https://glama.ai/mcp/servers/PanStudio/zulipchat-mcp/badges/score.svg)](https://glama.ai/mcp/servers/PanStudio/zulipchat-mcp)
 
 An [MCP](https://modelcontextprotocol.io) server that lets Claude Code, Codex,
 Copilot, Cursor and other MCP clients read, search and send messages in
