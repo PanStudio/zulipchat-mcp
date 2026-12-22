@@ -1,179 +1,75 @@
-# Repository Guidelines
+# Working on ZulipChat MCP
 
-## Current Status (v0.8.3)
+Two programs in one package: the MCP server `zulipchat-mcp` and the agent bridge
+`zulipchat-mcp-agents`. [docs/architecture.md](docs/architecture.md) explains how
+they fit together. `CLAUDE.md` is a link to this file.
 
-The latest version on [PyPI](https://pypi.org/project/zulipchat-mcp/) is v0.8.3. Install: `uvx zulipchat-mcp`.
+## Safety
 
-## Project Structure & Module Organization
-- Source code lives in `src/zulipchat_mcp/`:
-  - `tools/` (tool groups), `core/` (client, cache, request budget, snapshots, tool contract), `services/` (the bot inbox the bridge reads), `integrations/` (client exporters), `agents/` (agent-bot bridge: config, store, ACP client, provisioning, service, CLI), `skills/` (the packaged `zulipchat` skill), `utils/` (logging, narrow helpers, redaction).
-- Tests are in `tests/` (pytest with `slow` and `integration` markers).
-- Config via CLI flags or environment; copy `.env.example` to `.env` for local dev. Entry points: `zulipchat-mcp`, `zulipchat-mcp-integrate`, `zulipchat-mcp-setup`, `zulipchat-mcp-agents`.
+- Treat any real Zulip organization as production. Test with a mock Zulip or fake
+  credentials. A live test needs the owner's explicit go-ahead and may involve
+  only the owner and an agent bot he owns. Never message, mention or react to
+  anyone else, and never create or delete bots or change subscriptions.
+- Never commit credentials, account names or bot identifiers.
+- The owner decides when to merge a release, tag, publish or post. Never do these
+  without an explicit instruction.
 
-## Build, Test, and Development Commands
-- `uv sync` — install dependencies.
-- `uv run zulipchat-mcp --zulip-config-file ~/.zuliprc` — run server locally.
-- `uvx zulipchat-mcp` — quick run via uvx shim.
-- Companion commands require an explicit package source: `uvx --from zulipchat-mcp zulipchat-mcp-integrate --help` (also applies to the setup and agents commands).
-- `uv run python scripts/release_preflight.py --version 0.8.3 --allow-dirty` — validate versions, documentation package sources, and release metadata. CI also runs this gate.
-- `uv run pytest -q` — run tests. Use `-m "not slow and not integration"` to skip long tests; `--cov=src` for coverage. Gate is set to 60%.
-- `uv run ruff check .` — lint; use Black on changed Python files; `uv run mypy src` — type-check.
+## Commands
 
-## Coding Style & Naming Conventions
-- Python 3.11+, 4‑space indent, Black line length 88, Ruff configured (pycodestyle, pyflakes, isort, bugbear, pyupgrade). Keep imports sorted.
-- Names: functions/variables `snake_case`, classes `CamelCase`, constants `UPPER_SNAKE_CASE`, modules `lower_snake_case.py`.
-- Register every tool in `src/zulipchat_mcp/tools/__init__.py` through `register_tool`; lead each description with one self-contained sentence.
-- Each tool does one kind of operation (read, write or destroy) so its annotations are exact. Describe and bound every argument (shared types in `tools/params.py`), declare an output schema, page list results with `limit`/`cursor`, and return failures through `core/errors.py` (`tool_error`, `api_error`, `internal_error`). `tests/tools/test_tool_annotations.py` enforces the schema rules.
-- Local file paths go through `core/security.contained_path`: they must stay inside the file root (`--file-root`, `ZULIPCHAT_FILE_ROOT`, else the working directory).
-
-## Testing Guidelines
-- Place tests under `tests/` as `test_*.py`; classes `Test*`, functions `test_*`.
-- Mark long/external tests with `@pytest.mark.slow` or `@pytest.mark.integration` and gate in CI via markers.
-- Prefer fast, deterministic unit tests; mock Zulip API calls. Aim for meaningful coverage with `pytest --cov=src`.
-- Testing strategy: always use `uv` (no direct Python invocations), keep tests isolated and network-free by mocking clients, aggressively clean caches/venv before major coverage pushes (`rm -rf .venv .pytest_cache **/__pycache__ htmlcov .coverage* coverage.xml .uv_cache && uv sync --reinstall`), and maintain the coverage gate at 60% while adding minimal, targeted tests without altering functionality.
-
-- Note on contract-only runs: Running only the tests matching `-k "contract_"` will likely trip the global coverage gate; use the full suite for verification, or append `--no-cov` when exploring locally (e.g., `uv run pytest -q -k "contract_" --no-cov`).
-
-## Protocol and Agent Communication
-
-### Stateless HTTP Transport
-- `--transport http` serves on streamable-HTTP (port 8000 by default).
-- Authentication: Set `--auth-token` or `ZULIPCHAT_HTTP_AUTH_TOKEN` (Bearer token auth). Required when binding beyond `127.0.0.1`.
-- **Deployment note**: Read caches and default task storage are local to the process's machine. HTTP rejects local file paths, event callbacks, and runtime identity switching. Configure `--allowed-host` for public hostnames; Host/Origin validation is always enabled.
-
-### Agent bridge
-The MCP server is a tool surface; it cannot wake an agent. For entry from
-Zulip, run the agent bridge `zulipchat-mcp-agents` (`src/zulipchat_mcp/agents/`),
-by hand with `run` or at login with `service install`. Each agent bot is a Zulip
-Generic bot declared in `~/.config/zulipchat-mcp/agents/<name>.toml`; the bridge
-holds the bot's event queue over outbound HTTPS and maps each conversation (a DM
-with the bot, or one channel topic where it is mentioned) to one ACP session of
-a local agent. Only the bot's owner and the file's `allow` user IDs are heard.
-`teleport_chat(agent, message, session_id=None, cwd=None)` hands a running
-conversation to that bot; `ask_owner` exists only inside bridged agents. The MCP
-server itself never launches a coding process. The 0.7 topic-bound session
-tools, their listener and the Claude hook bridge were removed in 0.8.0. See
-[Agent bots](docs/integrations/agent-bots.md).
-
-### Zulip API efficiency (v0.7.4)
-- SDK queries share a per-process budget by normalized realm/principal, with
-  0.5-second minimum spacing, bounded admission, server-header adaptation and
-  `RATE_LIMIT_HIT`/`Retry-After` cooldown. Never transparently retry a write.
-- Message windows/details use private identity-scoped snapshots for 15 seconds.
-  Identical concurrent requests share a fetch. `fresh=True` on search/detail
-  tools bypasses the snapshot. Return source hashes, age, UTC dates, fetched and
-  returned counts, and excerpt truncation; a sample is never a complete archive.
-- The bridge's bot inbox (`services/bot_mentions.py`) uses one long-poll queue
-  per agent bot, message-ID recovery after queue expiration, and atomic
-  persistence before event acknowledgement. Other processes for the bot follow
-  the lease holder's snapshot; delivery is compare-and-set.
-- A cursor-retention gap, edited input or unverified sender must not silently
-  become an executable task.
-- See [API coverage and efficiency](docs/developer-guide/zulip-api-proxy.md).
-
-### Skills, integrations, and persistent state (v0.7.4)
-- One canonical Agent Skill, `zulipchat`, lives in `src/zulipchat_mcp/skills/`; load content
-  through dependency-light `skill_content.py`. The FastMCP adapter adds immutable
-  Resources and SEP-2640 on MCP 2026-07-28. Resource manifests use exact UTF-8
-  byte hashes; preserve full frontmatter and cache metadata.
-- Exporters support Claude Code, Codex, OpenCode, Copilot, Antigravity CLI,
-  PanCode, and generic clients. Native host configuration and portable plugin
-  content have separate activation/trust requirements; see
-  [Agent Skills](docs/integrations/agent-skills.md).
-- Resolve realms and principals through `ConfigManager.resolved_account()`.
-  Startup must fail on account resolution errors. The server keeps no account
-  database: read caches live in
-  `$XDG_STATE_HOME/zulipchat-mcp/accounts/<fingerprint>/cache`, and
-  `--ephemeral-state` keeps them in memory. `--enable-listener`,
-  `--associate-existing-db` and `--mention-allow` are accepted and ignored with
-  a warning.
-
-### Emoji Registry (v0.4+)
-New `src/zulipchat_mcp/core/emoji_registry.py` enforces approved emoji for agent reactions:
-- 12 approved emoji: `thumbs_up`, `heart`, `rocket`, `fire`, `tada`, `check_mark`, `warning`, `thinking`, `bulb`, `wrench`, `star`, `zap`
-- All others rejected at runtime with helpful error messages
-- Use `validate_emoji_for_agent()` to validate before sending reactions
-
-
-## Commit & Pull Request Guidelines
-- Use Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, `release:` (see `git log`).
-- PRs should include: clear summary/motivation, linked issues, tests (or rationale), and example CLI invocation/output when relevant.
-- Keep changes minimal and focused; update `README.md`/`AGENTS.md` when behavior or commands change.
-- Community PRs are labeled `community`. Prefer merging over reimplementing.
-
-## Distribution & Installation Testing
-- **Installation Methods**: Three primary distribution channels:
-  - `uvx zulipchat-mcp` (PyPI - fastest, pre-built wheels)
-  - `uvx --from git+https://github.com/PanStudio/zulipchat-mcp.git zulipchat-mcp` (GitHub - builds from source)
-  - `uvx --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ zulipchat-mcp` (TestPyPI - for pre-release testing)
-- **Credential Loading**: Supports both zuliprc files and env vars. For config-file paths, environment variables (`ZULIP_CONFIG_FILE`, `ZULIP_BOT_CONFIG_FILE`) are checked before CLI flags. A selected file supplies its email, key, and site together, overriding ambient credential variables. Clients/caches are isolated by configuration and identity; restart after credential-file changes.
-- **Claude Code Integration**: Use `--` separator for proper argument passing:
-  ```bash
-  # Correct syntax (tested)
-  claude mcp add zulipchat -e ZULIP_EMAIL=bot@org.com -e ZULIP_API_KEY=key -e ZULIP_SITE=https://org.zulipchat.com -- uvx --from git+https://github.com/PanStudio/zulipchat-mcp.git zulipchat-mcp
-  ```
-- **Testing Before Release**: Always run the fake-credential MCP stdio smoke from both the project environment and the built wheel. Use real Zulip credentials only for targeted manual checks of behavior that actually requires Zulip API access.
-
-## Security & Configuration Tips
-- Do not commit secrets. Use `.env` (gitignored). Common vars: `ZULIP_EMAIL`, `ZULIP_API_KEY`, `ZULIP_SITE`.
-- Prefer CLI flags for credentials in MCP clients.
-- Optional checks before release: `uv run bandit -q -r src` and `uv run pip-audit`.
-
-## Documentation Resources
-
-### User Documentation
-- [Installation Guide](docs/user-guide/installation.md) - Detailed setup instructions
-- [Quick Start Tutorial](docs/user-guide/quick-start.md) - Get running quickly
-- [Configuration Reference](docs/user-guide/configuration.md) - All configuration options
-- [Troubleshooting](docs/TROUBLESHOOTING.md) - Common issues and solutions
-
-### Developer Documentation
-- [Architecture Overview](docs/developer-guide/architecture.md) - System design and components
-- [Tool Categories](docs/developer-guide/tool-categories.md) - Tool organization patterns
-- [Foundation Components](docs/developer-guide/foundation-components.md) - Core building blocks
-- [Testing Guide](docs/testing/README.md) - Testing strategies and coverage requirements
-
-### API Reference
-- [Messaging Tools](docs/api-reference/messaging.md) - Message operations
-- [Stream Tools](docs/api-reference/streams.md) - Stream management
-- [Event Tools](docs/api-reference/events.md) - Real-time events
-- [User Tools](docs/api-reference/users.md) - User management
-- [Search Tools](docs/api-reference/search.md) - Search and analytics
-- [File Tools](docs/api-reference/files.md) - File operations
-
-### Release Documentation
-- [Release Checklist](RELEASING.md) - Step-by-step release process
-- [Full Documentation Index](docs/README.md)
-- [Changelog](CHANGELOG.md)
-
-## Release Process
-
-Full checklist: [RELEASING.md](RELEASING.md)
+Use `uv` for everything; never `pip`.
 
 ```bash
-uv run python scripts/bump_version.py X.Y.Z   # Bump scripted version locations
-# Update CHANGELOG.md manually
 uv sync
-uv run pytest -q && uv run mypy src && uv run ruff check .
-changed_py=$(git diff --name-only -- '*.py')
-[ -z "$changed_py" ] || uv run black --check $changed_py
-uv build
-scripts/pre_release_smoke.sh --version X.Y.Z --allow-dirty
-uv run python scripts/release_preflight.py --version X.Y.Z --allow-dirty
-git add AGENTS.md CHANGELOG.md CLAUDE.md ROADMAP.md pyproject.toml server.json uv.lock src/zulipchat_mcp tests scripts .github docs README.md CONTRIBUTING.md RELEASING.md
-git commit -m "chore: bump version to X.Y.Z"
-uv run python scripts/release_preflight.py --version X.Y.Z
-git tag vX.Y.Z && git push && git push --tags
-gh release create vX.Y.Z --title "vX.Y.Z - Title" --generate-notes --latest
+uv run pytest -q                 # 60% coverage gate; add --no-cov for a subset
+uv run ruff check . && uv run black --check . && uv run mypy src
+uv run python scripts/tool_reference.py    # rewrite docs/tools.md
+uv run python scripts/sync_plugins.py      # rewrite plugins/ and pancode/
+uv run python scripts/mcp_stdio_smoke.py --expected-version X.Y.Z -- uv run zulipchat-mcp
 ```
 
-Publishing a GitHub release auto-triggers `.github/workflows/publish.yml` which builds and uploads to PyPI via trusted publisher (OIDC). Never leave releases as drafts.
+Run the smoke after changing dependencies, packaging, server startup or tool
+registration. It uses fake credentials.
 
-After publishing: comment on fixed issues with version number, credit reporters, invite them to try the update.
+Companion commands need a package source with `uvx`:
+`uvx --from zulipchat-mcp zulipchat-mcp-integrate --help`.
 
-## Open Source Community Practices
+## Design rules
 
-- **Respond to issues and PRs within 48 hours.** Even "Looking into this" is enough.
-- **Label on triage**: `bug`, `enhancement`, `good first issue`, `help wanted`, `community`, `needs-triage`, `dependencies`, `fastmcp`, `mcp-tools`, `breaking-change`.
-- **Prefer merging community PRs** over reimplementing the same fix. If already fixed independently, close with explicit credit.
-- **After each release**, notify reporters on fixed issues with version and upgrade instructions.
+- Less code is better. Delete before adding, and use what Zulip already offers.
+- Rules about what may reach Zulip go in `core/policy.py`, which every request
+  passes, never in a single tool.
+- Register tools only in `tools/__init__.py` through `register_tool`. The first
+  sentence of a description must stand alone, because some clients show only that.
+- A tool reads, writes or destroys, not a mix, so its annotations are exact.
+- Describe and bound every argument (shared types in `tools/params.py`). Page lists
+  with `limit` and `cursor`.
+- Return failures through `core/errors.py`, and data as plain dictionaries.
+  `rendered()` makes the text block and fences chat text; add a key that carries
+  text by other people to `CHAT_FIELDS`. Do not add output schemas or structured
+  content: some clients then show the model the unfenced copy.
+- Local paths go through `core/security.contained_path`.
+- The server calls no language model.
+- Only genuinely long tools take `task=optional_background_task()`.
+- Code under `src/` uses relative imports.
+- Tests make no network calls beyond loopback.
+
+## Decisions to keep
+
+- The bridge is the only listener and the only way Zulip reaches an agent. Do not
+  bring back sessions, polling or listeners in the MCP server.
+- In a channel, every message for a bot mentions it.
+- Permission requests are answered by typed messages only. Reactions carry no
+  client name, so an agent acting as the owner could approve itself.
+- The bridge hears only the bot's owner and the IDs in `allow`, and gives agents
+  only `ask_owner` unless the agent file says otherwise. It starts PanCode with
+  `--autonomy default` and Claude in mode `default`.
+- The working directory is not trusted: a `.env` there supplies only the five
+  credential variables.
+- Agents may add only the 12 emoji in `tools/emoji_messaging.py`.
+- `claude-agent-acp` comes from a global npm install; `npx` may run an old one.
+
+## Contributions
+
+Use Conventional Commits. Prefer merging a community pull request to
+reimplementing it, and credit reporters in the changelog. Releases follow
+[RELEASING.md](RELEASING.md).

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "zulipchat",
+  "version": "0.8.3",
+  "description": "Read, search and send Zulip messages, and catch up on what is unread.",
+  "author": {
+    "name": "Anthony Kougkas"
+  },
+  "homepage": "https://github.com/PanStudio/zulipchat-mcp",
+  "repository": "https://github.com/PanStudio/zulipchat-mcp",
+  "license": "MIT",
+  "keywords": [
+    "zulip",
+    "mcp",
+    "chatops",
+    "agent-skills"
+  ]
+}

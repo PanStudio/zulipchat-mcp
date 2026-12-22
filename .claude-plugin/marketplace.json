@@ -1,0 +1,14 @@
+{
+  "name": "zulipchat-mcp",
+  "description": "The ZulipChat MCP plugin",
+  "owner": {
+    "name": "PanStudio"
+  },
+  "plugins": [
+    {
+      "name": "zulipchat",
+      "source": "./plugins/zulipchat",
+      "description": "Read, search and send Zulip messages, and catch up on what is unread."
+    }
+  ]
+}

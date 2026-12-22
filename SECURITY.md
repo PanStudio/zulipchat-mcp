@@ -4,7 +4,7 @@
 
 | Version | Status |
 | --- | --- |
-| Latest published stable release (currently 0.8.3) | Supported |
+| Latest release | Supported |
 | Older releases | Upgrade to the latest stable release; fixes are not backported automatically |
 
 ## Responsible disclosure
@@ -32,7 +32,26 @@ Target response times:
 
 `zulipchat-mcp` starts in safe mode.
 
-`--unsafe` must be explicitly enabled for guarded destructive flows. In current code, this is attachment deletion through `delete_file`.
+`--unsafe` must be explicitly enabled to delete uploaded files with `delete_file`.
+
+### Limits on every request
+
+`core/policy.py` checks each request to Zulip, whichever tool makes it:
+
+- Text that mentions a whole channel or topic is refused without
+  `--allow-mass-mentions`.
+- `--public-only` permits a fixed list of reads and refuses any other, so an
+  endpoint added later is refused until someone reviews it.
+- Each change is written to a local log without its text.
+
+`--tool-profile read-only` refuses every tool that writes.
+
+### Text from other people
+
+Chat text can contain instructions meant for the agent. Results mark it as
+external content, and the text cannot close the marker early. This lowers the risk
+and does not remove it: use `--tool-profile read-only` or a client that asks before
+it writes when the agent reads channels you do not trust.
 
 ### Identity boundaries
 
@@ -98,15 +117,16 @@ Target response times:
 
 ### Validation and sanitization
 
-- Message content is length-limited before send/edit operations.
-- Tool inputs have explicit validation in core/user/search/topic/file paths.
+- Every tool argument has a length or range limit, checked before the tool runs.
 - Agent reaction emoji is restricted to an approved registry.
 
 ### Rate limiting and retries
 
-- `core/api_budget.py` spaces requests per realm and principal and honors
-  Zulip rate-limit cooldowns. It never retries a request transparently.
-- Zulip server-side limits still apply.
+- `core/api_budget.py` follows the request count Zulip reports for the account and
+  waits when it runs low.
+- A send whose outcome is unknown is repeated once, and only when the server
+  recognizes the repeat (`Idempotency-Key`, feature level 529). Nothing else is
+  repeated.
 
 ## Operator guidance
 

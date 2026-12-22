@@ -52,7 +52,7 @@ def portable_plugin_files(
         "$schema": PLUGIN_SCHEMA,
         "name": "zulipchat",
         "version": __version__,
-        "description": "Zulip messaging and search, and hand-off to Zulip agent bots.",
+        "description": "Read, search and send Zulip messages, and catch up on what is unread.",
         "author": {"name": "Anthony Kougkas"},
         "homepage": "https://github.com/PanStudio/zulipchat-mcp",
         "repository": "https://github.com/PanStudio/zulipchat-mcp",
@@ -83,6 +83,19 @@ def pancode_plugin_files(
     return portable_plugin_files(
         base, server_id, pancode_server_fields(base), PANCODE_PLUGIN_EXTENSION
     )
+
+
+def claude_plugin_files(portable: dict[str, str]) -> dict[str, str]:
+    """The manifest and servers where Claude Code reads them, without the schemas."""
+    native = {}
+    for source, target in (
+        ("plugin.json", ".claude-plugin/plugin.json"),
+        ("mcp.json", ".mcp.json"),
+    ):
+        payload = json.loads(portable[source])
+        payload.pop("$schema")
+        native[target] = json.dumps(payload, indent=2) + "\n"
+    return native
 
 
 def _parse(content: str, suffix: str) -> dict[str, Any]:
@@ -187,15 +200,12 @@ def export_agent_package(
             else portable_plugin_files(base, server_id)
         )
         if client == "claude-code":
-            # Claude Code reads its manifest and servers from these two paths
-            # and knows nothing of the Agent Plugins schemas.
-            for source, target in (
-                ("plugin.json", ".claude-plugin/plugin.json"),
-                ("mcp.json", ".mcp.json"),
-            ):
-                payload = json.loads(files.pop(source))
-                payload.pop("$schema")
-                files[target] = json.dumps(payload, indent=2) + "\n"
+            native = claude_plugin_files(files)
+            files = {
+                name: content
+                for name, content in files.items()
+                if name.startswith("skills/")
+            } | native
         return write_package(output_dir, files, force=force)
     if mode != "standalone" or client not in LAYOUTS:
         raise ValueError(f"Unsupported standalone export client/mode: {client}/{mode}")

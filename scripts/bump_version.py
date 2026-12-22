@@ -35,26 +35,6 @@ VERSION_UPDATES: list[VersionUpdate] = [
         '__version__ = "{version}"',
     ),
     VersionUpdate(
-        "CLAUDE.md",
-        r"## Current Status \(v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)?",
-        "## Current Status (v{version}",
-    ),
-    VersionUpdate(
-        "CLAUDE.md",
-        r"ZulipChat MCP Server v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)?",
-        "ZulipChat MCP Server v{version}",
-    ),
-    VersionUpdate(
-        "AGENTS.md",
-        r"## Current Status \(v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)?\)",
-        "## Current Status (v{version})",
-    ),
-    VersionUpdate(
-        "ROADMAP.md",
-        r"## v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)? \(Current",
-        "## v{version} (Current",
-    ),
-    VersionUpdate(
         "CITATION.cff",
         r'(?m)^version: "[^"]*"',
         'version: "{version}"',
@@ -128,10 +108,9 @@ def main() -> int:
         return 1
 
     root = Path(__file__).parent.parent
-    # integrations/ holds the host templates; pancode/ is the Agent Plugin.
     template_files = sorted(
         path
-        for directory in ("integrations", "pancode")
+        for directory in ("plugins", "pancode")
         for path in (root / directory).rglob("*")
         if path.is_file()
     )
@@ -142,10 +121,9 @@ def main() -> int:
             '"version": "{version}"',
         )
         for path in template_files
-        if path.name in {"catalog.json", "package-metadata.json", "plugin.json"}
-        and '"version":' in path.read_text()
+        if path.name in {"plugin.json"} and '"version":' in path.read_text()
     ]
-    # Templates pin the server (zulipchat-mcp@X) and the hook (zulipchat-mcp==X).
+    # Plugins pin the server version they start.
     pin = r"zulipchat-mcp(@|==)[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.]+)?"
     pin_updates = [
         VersionUpdate(str(path.relative_to(root)), pin, r"zulipchat-mcp\g<1>{version}")

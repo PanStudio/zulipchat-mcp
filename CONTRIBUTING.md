@@ -1,84 +1,28 @@
-# Contributing to ZulipChat MCP
+# Contributing
 
-Thanks for contributing. This guide is optimized for fast, low-friction contributions.
-
-## Development setup
+Thanks for helping. Bug reports with exact steps are as useful as code.
 
 ```bash
 git clone https://github.com/PanStudio/zulipchat-mcp.git
 cd zulipchat-mcp
 uv sync
-```
-
-Run locally:
-
-```bash
-uv run zulipchat-mcp --zulip-config-file ~/.zuliprc
-```
-
-## Quality gates
-
-Run before opening a PR:
-
-```bash
 uv run pytest -q
-uv run ruff check .
-changed_py=$(git diff --name-only -- '*.py')
-[ -z "$changed_py" ] || uv run black --check $changed_py
-uv run mypy src
+uv run ruff check . && uv run black --check . && uv run mypy src
 ```
 
-Coverage gate is `60%`.
+The tests need no Zulip account. To try your change, run
+`uv run zulipchat-mcp --zulip-config-file ~/.zuliprc` from your client, on an
+organization where test messages bother nobody.
 
-If your PR touches packaging, dependencies, FastMCP server construction, tool
-registration, background tasks, lifespan handling, or CLI startup, also run:
+Before you open a pull request:
 
-```bash
-uv build
-scripts/pre_release_smoke.sh --version X.Y.Z --allow-dirty
-```
+- Keep it to one change, with a test that fails without it.
+- Use Conventional Commits (`feat:`, `fix:`, `docs:`).
+- Run `uv run python scripts/tool_reference.py` and
+  `uv run python scripts/sync_plugins.py` after changing a tool or the skill.
+- Put no credentials, names or messages from a real organization in it.
 
-Use the package version from `pyproject.toml` for `X.Y.Z`. This smoke starts the
-MCP stdio server with fake credentials, lists tools, and calls `server_info`; it
-does not contact a real Zulip server.
-
-## Project layout
-
-```text
-src/zulipchat_mcp/
-├── core/
-├── tools/
-├── services/
-├── integrations/
-├── utils/
-├── config.py
-├── server.py
-└── setup_wizard.py
-```
-
-## Contribution rules
-
-- Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
-- Keep changes focused and reviewable.
-- Update docs when behavior or commands change.
-- Do not commit secrets.
-
-## Pull request checklist
-
-- [ ] Problem and solution are clearly stated
-- [ ] Tests and checks pass locally
-- [ ] Startup or packaging changes include MCP stdio smoke results
-- [ ] Docs are updated when needed
-- [ ] No credentials or private data in commits
-
-## Community workflow
-
-- Triage labels: `bug`, `enhancement`, `good first issue`, `help wanted`, `community`, `needs-triage`
-- Prefer merging community fixes instead of reimplementing in parallel.
-- After release, comment on fixed issues with the released version.
-
-## Where to ask questions
-
-- [SUPPORT.md](SUPPORT.md)
-- GitHub Discussions
-- GitHub Issues
+[AGENTS.md](AGENTS.md) has the design rules and
+[docs/architecture.md](docs/architecture.md) the structure. Ask in
+[discussions](https://github.com/PanStudio/zulipchat-mcp/discussions) before a
+large change.

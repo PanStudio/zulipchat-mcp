@@ -1,80 +1,42 @@
 # Troubleshooting
 
-## Server fails with "Invalid configuration"
+**"Invalid configuration" at start.** The server found no credentials. Check that
+`~/.zuliprc` exists, or name the file with an absolute `--zulip-config-file`.
 
-- Confirm `--zulip-config-file` points to an existing file.
-- If omitted, verify one of these exists (a `zuliprc` in the working directory
-  is not picked up):
-  - `~/.zuliprc`
-  - `~/.config/zulip/zuliprc`
-- Or provide env fallback: `ZULIP_EMAIL`, `ZULIP_API_KEY`, `ZULIP_SITE`.
+**401 or "Invalid API key".** The key was reset, or belongs to another
+organization than the `site` in the file. Download a new `zuliprc` from Zulip and
+test it with `uvx --from zulipchat-mcp zulipchat-mcp-setup`.
 
-## 401 Unauthorized
+**`uvx` not found.** Desktop applications often start without your shell's
+`PATH`. Use the full path that `which uvx` prints.
 
-- Regenerate API key in Zulip personal settings.
-- Ensure the key/email belongs to the same Zulip realm as `site`.
-- Re-test by running setup wizard validation:
+**A tool is missing.** It may be an [extended tool](tools.md); add
+`--extended-tools`. `server_info` lists what is enabled.
 
-```bash
-uvx --from zulipchat-mcp zulipchat-mcp-setup
-```
+**`POLICY_DENIED`, `PUBLIC_ONLY` or `MASS_MENTION_BLOCKED`.** The server was
+started with a limit that forbids the call. See
+[Configuration](configuration.md#what-the-limits-cover).
 
-## Bot identity cannot be selected
+**`AMBIGUOUS_RECIPIENT`.** Several people match the name. Nothing was sent; use
+one of the listed candidates.
 
-- Provide `--zulip-bot-config-file` or bot env credentials.
-- Call `server_info` to confirm bot availability.
+**`PATH_OUTSIDE_ROOT`.** `upload_file` and `download_file` stay inside the file
+root, by default the directory the server started in. Set `--file-root`.
 
-## Tool not found in client
+**`RATE_LIMIT_HIT`.** Wait `retry_after_seconds`. Other programs using the same
+account share its limit.
 
-- You are likely in core mode.
-- Start with `--extended-tools` (or `ZULIPCHAT_EXTENDED_TOOLS=1`) for full tool set.
+**HTTP returns 401.** Send `Authorization: Bearer <token>` with the server's
+token.
 
-## Messages to an agent bot get no answer
+**An agent bot does not answer.** Only the bridge can wake an agent. Check
+`zulipchat-mcp-agents service status`, and on Linux
+`journalctl --user -u zulipchat-mcp-agents -f`. It hears only the bot's owner and
+the IDs in `allow`, and in a channel the message must mention the bot.
 
-- The MCP server cannot wake an agent. Zulip messages reach a coding agent only
-  through the bridge; check it with `zulipchat-mcp-agents service status` and
-  its log with `journalctl --user -u zulipchat-mcp-agents -f` (Linux). To run
-  it in a terminal instead, stop the service first: a second process for the
-  same bot exits with status 78 and "another process already serves this bot".
-- The bridge hears only the bot's owner and the user IDs in the agent file's
-  `allow`; everyone else is dropped without a reply.
-- In a channel, mention the bot. See [Agent bots](integrations/agent-bots.md).
-- A permission request is answered only by a message that is just `yes`, `ok`,
-  `okay`, `approve`, `no` or `deny`, or by `/approve ID` and `/deny ID`.
-  Reactions do not answer.
+**An agent bot uses the wrong model.** A conversation keeps the model it started
+with. Send `/new`.
 
-## An agent bot answers with the wrong model
-
-- A conversation resumes the same agent session until you send `/new`, and a
-  session keeps the model it started with. Send `/new` after changing the
-  agent's model settings.
-
-## Event queue errors
-
-- Re-register using `register_events`.
-- Validate `queue_id` and `last_event_id` sequence.
-
-## File download/share failures
-
-- Verify the file identifier is a valid upload path or full URL.
-- Ensure the active identity has access to the underlying stream/DM context.
-
-## HTTP transport returns 401 Unauthorized
-
-- When binding `--transport http` beyond `127.0.0.1`, bearer token authentication is enabled.
-- Ensure requests include `Authorization: Bearer <token>` matching `--auth-token` or `ZULIPCHAT_HTTP_AUTH_TOKEN`.
-
-## Setup wizard EOF in non-interactive shells
-
-The wizard is interactive. Run it directly in a terminal (no piped stdin):
-
-```bash
-uvx --from zulipchat-mcp zulipchat-mcp-setup
-```
-
-## More help
-
-- [Quick Start](user-guide/quick-start.md)
-- [Configuration](user-guide/configuration.md)
-- [Integration docs](integrations/README.md)
-- [Support](../SUPPORT.md)
+If none of this helps, open an [issue](https://github.com/PanStudio/zulipchat-mcp/issues)
+with the output of `uvx zulipchat-mcp --version`, your client and its version, the
+configuration without the key, and the full error.

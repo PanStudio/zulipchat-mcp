@@ -304,32 +304,6 @@ def test_merged_host_config_is_backed_up_and_keeps_its_mode(tmp_path):
     assert len(list(target.parent.glob("*.bak-*"))) == 1
 
 
-def test_checked_in_templates_pin_the_current_version():
-    import re
-
-    from zulipchat_mcp import __version__
-
-    root = Path(__file__).parents[1] / "integrations"
-    unpinned = re.compile(
-        r"uvx zulipchat-mcp(?![@\w-])"
-        r'|"zulipchat-mcp"\s*[,\]]|^\s*- zulipchat-mcp$'
-        r"|uv run zulipchat-mcp",
-        re.M,
-    )
-    pins = set()
-    for path in root.rglob("*"):
-        if not path.is_file() or "skills" in path.parts:
-            continue
-        try:
-            text = path.read_text()
-        except UnicodeDecodeError:
-            continue
-        assert not unpinned.search(text), f"{path} runs an unpinned zulipchat-mcp"
-        pins.update(re.findall(r"zulipchat-mcp(?:@|==)([0-9][\w.]*)", text))
-    # A version bump that misses the templates fails here.
-    assert pins == {__version__}
-
-
 def _integrate(monkeypatch, *args):
     import sys
 
@@ -386,49 +360,39 @@ def test_pancode_project_export_merges_and_refuses_another_entry(
     assert yaml.safe_load((tmp_path / ".pancode/mcp.yaml").read_text()) == config
 
 
-def test_pancode_pack_matches_the_exporter_and_validates(tmp_path):
-    import runpy
+def test_checked_in_plugins_match_the_exporter_and_validate(tmp_path):
     import shutil
-    import subprocess
-    import sys
+
+    from scripts import sync_plugins
+    from zulipchat_mcp import __version__
 
     root = Path(__file__).parents[1]
-    export_agent_package(
-        tmp_path / "fresh",
-        client="pancode",
-        mode="plugin",
-        tool_profile="full",
-        zulip_config_file="~/.zuliprc",
-    )
-    fresh = {
-        path.relative_to(tmp_path / "fresh").as_posix(): path.read_bytes()
-        for path in (tmp_path / "fresh").rglob("*")
-        if path.is_file()
-    }
-    pack = {
-        path.relative_to(root / "pancode").as_posix(): path.read_bytes()
-        for path in (root / "pancode").rglob("*")
-        if path.is_file()
-    }
-    assert pack == fresh
-    manifest = json.loads(pack["plugin.json"])
-    assert manifest["extensions"]["dev.pancode"] == {
-        "manifestVersion": 1,
-        "compatibility": {"pancode": ">=0.9.0"},
-    }
-    schema = Path(__file__).parent / "fixtures/agent-plugins-1.0.0/plugin.schema.json"
-    jsonschema.Draft202012Validator(json.loads(schema.read_text())).validate(manifest)
-    assert "$schema" not in json.loads(pack["mcp.json"])
+    assert sync_plugins.problems() == []
+    schema = root / "tests/fixtures/agent-plugins-1.0.0/plugin.schema.json"
+    validator = jsonschema.Draft202012Validator(json.loads(schema.read_text()))
+    for directory, files in sync_plugins.expected().items():
+        validator.validate(json.loads(files["plugin.json"]))
+        assert f"zulipchat-mcp@{__version__}" in files["mcp.json"], directory
+        shutil.copytree(root / directory, tmp_path / directory)
+    (tmp_path / "pancode/mcp.json").write_text("{}")
+    (tmp_path / "plugins/zulipchat/skills/zulipchat/SKILL.md").unlink()
+    (tmp_path / "pancode/old").write_text("")
+    found = sync_plugins.problems(tmp_path)
+    assert sorted(problem for problem, _ in found) == ["extra", "missing", "stale"]
 
-    script = root / "scripts/sync_integration_templates.py"
-    assert runpy.run_path(str(script))["pack_problems"](root / "pancode") == []
-    stale = tmp_path / "stale"
-    shutil.copytree(root / "pancode", stale)
-    (stale / "mcp.json").write_text("{}\n")
-    checked = subprocess.run(
-        [sys.executable, str(script), "--check", "--pack-dir", str(stale)],
-        capture_output=True,
-        text=True,
-    )
-    assert checked.returncode == 1
-    assert f"stale: {stale / 'mcp.json'}" in checked.stdout
+
+def test_marketplaces_list_the_checked_in_plugin():
+    root = Path(__file__).parents[1]
+    claude = json.loads((root / ".claude-plugin/marketplace.json").read_text())
+    codex = json.loads((root / ".agents/plugins/marketplace.json").read_text())
+    (listed,), (entry,) = claude["plugins"], codex["plugins"]
+    assert listed["source"] == entry["source"]["path"]
+    for manifest in ("plugin.json", ".claude-plugin/plugin.json"):
+        plugin = json.loads((root / listed["source"] / manifest).read_text())
+        assert plugin["name"] == listed["name"] == entry["name"]
+
+
+def test_tool_reference_is_current():
+    from scripts import tool_reference
+
+    assert tool_reference.PATH.read_text() == tool_reference.render()

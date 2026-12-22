@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "zulipchat": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "zulipchat-mcp@0.8.3"
+      ]
+    }
+  }
+}

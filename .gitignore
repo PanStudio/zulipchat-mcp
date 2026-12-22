@@ -200,13 +200,11 @@ cython_debug/
 config.json
 .zulipchat-mcp.json
 .mcp.json
-!integrations/**/.mcp.json
+!plugins/**/.mcp.json
 .mcp/
 
 # Claude Code workspace files
 .claude/
-!integrations/claude-code/.claude/
-!integrations/claude-code/.claude/**
 
 
 # Development artifacts
