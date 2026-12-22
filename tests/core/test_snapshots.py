@@ -120,7 +120,7 @@ def test_large_windows_are_not_retained_in_memory_or_on_disk(tmp_path, monkeypat
     cache.fetch({}, upstream)
     cache.fetch({}, upstream)
     assert upstream.call_count == 2
-    assert cache._memory.size() == 0
+    assert not cache._memory.cache
 
 
 def test_corrupt_optional_cache_does_not_turn_delivered_send_into_failure(

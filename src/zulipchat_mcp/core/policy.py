@@ -33,8 +33,8 @@ _OPEN_READS = re.compile(
     r"|realm/presence|user_groups(?:/.+)?"
 )
 _PUBLIC = {"operator": "channels", "operand": "public"}
-# Requests that change nothing anyone would look for in a log.
-_UNLOGGED = re.compile(r"typing|register|events|users/me/presence")
+# Writes that change nothing anyone would look for later.
+_TRANSIENT = re.compile(r"typing|register|events|users/me/presence")
 _TEXT_FIELDS = {"content", "draft", "drafts", "note", "status_text"}
 CHANGE_LOG_BYTES = 5_000_000
 
@@ -47,6 +47,11 @@ class Policy:
 
 
 policy = Policy()
+
+
+def changes_content(endpoint: str) -> bool:
+    """Whether a write here changes messages, settings or files."""
+    return not _TRANSIENT.fullmatch(endpoint)
 
 
 def _refusal(code: str, message: str) -> dict[str, Any]:
@@ -79,7 +84,7 @@ def guarded(
         result = query(method, endpoint, request)
         return result
     finally:  # an exception leaves the outcome unknown, which is worth a line
-        if policy.change_log and not _UNLOGGED.fullmatch(endpoint):
+        if policy.change_log and changes_content(endpoint):
             _log(policy.change_log, method, endpoint, request, result)
 
 

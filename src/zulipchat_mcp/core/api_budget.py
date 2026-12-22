@@ -20,7 +20,7 @@ import requests
 import zulip
 from zulip import API_VERSTRING
 
-from .policy import guarded
+from .policy import changes_content, guarded
 
 
 def principal_key(site: str, email: str) -> tuple[str, str]:
@@ -225,6 +225,7 @@ class PoliteZulipClient(zulip.Client):
     ) -> None:
         self._budget: RequestBudget | None = None
         self._state = threading.local()
+        self.on_change: Callable[[], None] | None = None
         super().__init__(
             email=email,
             api_key=api_key,
@@ -271,7 +272,12 @@ class PoliteZulipClient(zulip.Client):
             url = API_VERSTRING + endpoint
             return self._query(request, url, method, longpolling, files, timeout)
 
-        return guarded(query, method, url.removeprefix(API_VERSTRING), orig_request)
+        endpoint = url.removeprefix(API_VERSTRING)
+        try:
+            return guarded(query, method, endpoint, orig_request)
+        finally:  # also when the outcome is unknown
+            if self.on_change and method != "GET" and changes_content(endpoint):
+                self.on_change()
 
     def _query(
         self,

@@ -145,16 +145,6 @@ class TestConfigManager:
         # return user_config
         # So yes, falls back to user config.
 
-    def test_get_port(self, monkeypatch):
-        """Test port parsing."""
-        monkeypatch.setenv("MCP_PORT", "4000")
-        manager = ConfigManager()
-        assert manager.config.port == 4000
-
-        monkeypatch.setenv("MCP_PORT", "invalid")
-        manager = ConfigManager()
-        assert manager.config.port == 3000
-
 
 class TestConfigManagerSingleton:
     """Tests for ConfigManager singleton pattern."""

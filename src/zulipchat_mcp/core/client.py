@@ -1,8 +1,8 @@
 """Zulip API client wrapper for MCP integration."""
 
 import hashlib
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+import io
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from threading import Lock
 from typing import Any
@@ -16,40 +16,6 @@ from .policy import policy
 from .snapshots import ReadSnapshots, invalidate_realm_snapshots
 
 OUTBOUND_CLIENT_NAME = "zulipchat-mcp"
-
-
-@dataclass
-class ZulipMessage:
-    """Represents a Zulip message."""
-
-    id: int
-    sender_full_name: str
-    sender_email: str
-    timestamp: int
-    content: str
-    type: str
-    stream_name: str = ""
-    subject: str = ""
-
-
-@dataclass
-class ZulipStream:
-    """Represents a Zulip stream."""
-
-    id: int
-    name: str
-    description: str
-    invite_only: bool = False
-
-
-@dataclass
-class ZulipUser:
-    """Represents a Zulip user."""
-
-    id: int
-    full_name: str
-    email: str
-    is_active: bool = True
 
 
 class ZulipClientWrapper:
@@ -133,37 +99,26 @@ class ZulipClientWrapper:
 
     def _create_client(self) -> Client:
         """Create and configure the Zulip client."""
+        config_file = self._client_config.get("config_file")
         try:
-            if self._client_config.get("config_file"):
-                client = Client(
-                    email=self._client_config["email"],
-                    api_key=self._client_config["api_key"],
-                    site=self._client_config["site"],
-                    config_file=self._client_config["config_file"],
-                    retry_on_errors=False,
-                    client=OUTBOUND_CLIENT_NAME,
-                )
-                # Backfill properties from loaded client config
-                if hasattr(client, "email"):
-                    self.current_email = client.email
-                    # Update identity name if it was default "User"/Bot
-                    if self.identity_name in ("User", "Bot") and self.current_email:
-                        self.identity_name = self.current_email.split("@")[0]
-
-                if hasattr(client, "base_url"):
-                    self._base_url = self._normalize_site_base_url(client.base_url)
-
-                return client
-            else:
-                return Client(
-                    email=self._client_config["email"],
-                    api_key=self._client_config["api_key"],
-                    site=self._client_config["site"],
-                    retry_on_errors=False,
-                    client=OUTBOUND_CLIENT_NAME,
-                )
+            client = Client(
+                email=self._client_config["email"],
+                api_key=self._client_config["api_key"],
+                site=self._client_config["site"],
+                retry_on_errors=False,
+                client=OUTBOUND_CLIENT_NAME,
+                config_file=config_file,
+            )
         except Exception as e:
             raise ConnectionError(f"Failed to connect to Zulip: {e}") from e
+        if config_file:
+            self.current_email = client.email
+            if self.identity_name in ("User", "Bot") and self.current_email:
+                self.identity_name = self.current_email.split("@")[0]
+            self._base_url = self._normalize_site_base_url(client.base_url)
+        # Any change may alter what a cached read would show.
+        client.on_change = lambda: invalidate_realm_snapshots(self._base_url)
+        return client
 
     @property
     def base_url(self) -> str:
@@ -210,10 +165,7 @@ class ZulipClientWrapper:
             raise ValueError(f"Unsupported message type: {message_type}")
         request["content"] = content
 
-        response = self.client.send_message(request)
-        if response.get("result") == "success":
-            invalidate_realm_snapshots(self._base_url)
-        return response
+        return self.client.send_message(request)
 
     def get_messages_raw(
         self,
@@ -259,48 +211,6 @@ class ZulipClientWrapper:
             request, lambda: self.client.get_messages(request), use_cache=use_cache
         )
 
-    def get_messages(
-        self,
-        anchor: str = "newest",
-        num_before: int = 50,
-        num_after: int = 0,
-        narrow: list[dict[str, str]] | None = None,
-    ) -> list[ZulipMessage]:
-        """Convenience method returning typed ZulipMessage objects.
-
-        This wraps get_messages_raw and maps results to ZulipMessage dataclass
-        instances for internal tooling that expects object-style access.
-        """
-        raw = self.get_messages_raw(
-            anchor=anchor,
-            num_before=num_before,
-            num_after=num_after,
-            narrow=narrow,
-            include_anchor=True,
-            client_gravatar=True,
-            apply_markdown=True,
-        )
-        if raw.get("result") != "success":
-            raise RuntimeError(raw.get("msg", "Failed to fetch messages"))
-        messages: list[ZulipMessage] = []
-        for m in raw.get("messages", []):
-            try:
-                messages.append(
-                    ZulipMessage(
-                        id=int(m.get("id", 0)),
-                        sender_full_name=m.get("sender_full_name", ""),
-                        sender_email=m.get("sender_email", ""),
-                        timestamp=int(m.get("timestamp", 0)),
-                        content=m.get("content", ""),
-                        type=m.get("type", "stream"),
-                        stream_name=m.get("display_recipient", ""),
-                        subject=m.get("subject", ""),
-                    )
-                )
-            except Exception:
-                continue
-        return messages
-
     def get_messages_from_stream(
         self,
         stream_name: str | None = None,
@@ -342,17 +252,6 @@ class ZulipClientWrapper:
                 if message.get("timestamp", 0) >= cutoff_time.timestamp()
             ][-limit:]
         return result
-
-    def search_messages(self, query: str, num_results: int = 50) -> dict[str, Any]:
-        """Search messages by content."""
-        narrow = [{"operator": "search", "operand": query}]
-        return self.get_messages_raw(
-            narrow=narrow,
-            num_before=num_results,
-            include_anchor=True,
-            client_gravatar=True,
-            apply_markdown=True,
-        )
 
     def get_streams(
         self,
@@ -435,100 +334,6 @@ class ZulipClientWrapper:
             {"message_id": message_id, "emoji_name": emoji_name, **kwargs}
         )
 
-    # Additional endpoints used by v0.4 tools
-    def update_message(self, request: dict[str, Any]) -> dict[str, Any]:
-        response = self.client.update_message(request)
-        if response.get("result") == "success":
-            invalidate_realm_snapshots(self._base_url)
-        return response
-
-    def get_subscriptions(self) -> dict[str, Any]:
-        return self.client.get_subscriptions()
-
-    def update_subscription_settings(
-        self, subscriptions: list[dict[str, Any]]
-    ) -> dict[str, Any]:
-        if hasattr(self.client, "update_subscription_settings"):
-            return self.client.update_subscription_settings(
-                subscription_data=subscriptions
-            )
-        return self.client.call_endpoint(
-            "users/me/subscriptions/properties",
-            method="POST",
-            request={"subscription_data": subscriptions},
-        )
-
-    def add_subscriptions(
-        self,
-        subscriptions: Iterable[dict[str, Any]] | dict[str, Any] | None = None,
-        *,
-        streams: Iterable[dict[str, Any]] | dict[str, Any] | None = None,
-        principals: list[str] | None = None,
-        announce: bool | None = None,
-        authorization_errors_fatal: bool | None = None,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
-        """Subscribe to streams or create-and-subscribe.
-
-        Supports both "subscriptions=[...]" (preferred by tools) and
-        "streams=[...]" (used by older client SDKs).
-        """
-        subs_input = subscriptions or streams or []
-        if isinstance(subs_input, dict):
-            subs_list = [subs_input]
-        else:
-            subs_list = list(subs_input)
-        payload: dict[str, Any] = {"subscriptions": subs_list}
-        if principals is not None:
-            payload["principals"] = principals
-        if announce is not None:
-            payload["announce"] = announce
-        if authorization_errors_fatal is not None:
-            payload["authorization_errors_fatal"] = authorization_errors_fatal
-        payload.update({k: v for k, v in kwargs.items() if v is not None})
-
-        if hasattr(self.client, "add_subscriptions"):
-            return self.client.add_subscriptions(
-                streams=subs_list,
-                **{k: v for k, v in payload.items() if k != "subscriptions"},
-            )
-        return self.client.call_endpoint(
-            "users/me/subscriptions", method="POST", request=payload
-        )
-
-    def remove_subscriptions(
-        self,
-        subscriptions: Iterable[str],
-        principals: Sequence[str] | Sequence[int] | None = None,
-    ) -> dict[str, Any]:
-        if hasattr(self.client, "remove_subscriptions"):
-            return self.client.remove_subscriptions(
-                streams=list(subscriptions), principals=principals
-            )
-        request: dict[str, Any] = {"subscriptions": list(subscriptions)}
-        if principals is not None:
-            request["principals"] = principals
-        return self.client.call_endpoint(
-            "users/me/subscriptions",
-            method="DELETE",
-            request=request,
-        )
-
-    def update_stream(self, stream_id: int, **updates: Any) -> dict[str, Any]:
-        stream_data = {"stream_id": stream_id, **updates}
-        if hasattr(self.client, "update_stream"):
-            return self.client.update_stream(stream_data)
-        return self.client.call_endpoint(
-            f"streams/{stream_id}", method="PATCH", request=stream_data
-        )
-
-    def delete_stream(self, stream_id: int) -> dict[str, Any]:
-        if hasattr(self.client, "delete_stream"):
-            return self.client.delete_stream(stream_id)
-        return self.client.call_endpoint(
-            f"streams/{stream_id}", method="DELETE", request={}
-        )
-
     def get_stream(self, stream_id: int) -> dict[str, Any]:
         """Fetch one channel by ID (GET /streams/{id})."""
         return self.client.call_endpoint(
@@ -588,35 +393,6 @@ class ZulipClientWrapper:
             },
         )
 
-    def delete_topic(
-        self, stream_id: int, topic_name: str, max_batches: int = 20
-    ) -> dict[str, Any]:
-        """Delete a topic, repeating while the server reports a partial batch.
-
-        Since FL 211 the server deletes in time-limited batches and returns
-        complete=false until the topic is gone. The result carries the final
-        `complete` value and the number of `batches` sent.
-        """
-        response: dict[str, Any] = {}
-        batches = 0
-        while batches < max_batches:
-            batches += 1
-            response = self.client.call_endpoint(
-                f"streams/{stream_id}/delete_topic",
-                method="POST",
-                request={"topic_name": topic_name},
-            )
-            if response.get("result") != "success":
-                break
-            invalidate_realm_snapshots(self._base_url)
-            if response.get("complete", True):
-                break
-        return {
-            **response,
-            "complete": response.get("complete", True),
-            "batches": batches,
-        }
-
     def edit_message(
         self,
         message_id: int,
@@ -639,28 +415,12 @@ class ZulipClientWrapper:
         request["send_notification_to_old_thread"] = send_notification_to_old_thread
         request["send_notification_to_new_thread"] = send_notification_to_new_thread
 
-        return self.update_message(request)
-
-    # -------------------------
-    # Missing wrapper methods (v0.4 blockers)
-    # -------------------------
+        return self.client.update_message(request)
 
     def get_user_by_email(
         self, email: str, include_custom_profile_fields: bool = False
     ) -> dict[str, Any]:
         """Fetch a single user by email."""
-        if hasattr(self.client, "get_user_by_email"):
-            try:
-                return self.client.get_user_by_email(
-                    email, include_custom_profile_fields=include_custom_profile_fields
-                )
-            except TypeError:
-                return self.client.get_user_by_email(
-                    {
-                        "email": email,
-                        "include_custom_profile_fields": include_custom_profile_fields,
-                    }
-                )
         return self.client.call_endpoint(
             f"users/{quote(email, safe='')}",
             method="GET",
@@ -671,14 +431,8 @@ class ZulipClientWrapper:
         self, user_id: int, include_custom_profile_fields: bool = False
     ) -> dict[str, Any]:
         """Fetch a single user by numeric ID."""
-        if hasattr(self.client, "get_user_by_id"):
-            return self.client.get_user_by_id(
-                user_id, include_custom_profile_fields=include_custom_profile_fields
-            )
-        return self.client.call_endpoint(
-            f"users/{user_id}",
-            method="GET",
-            request={"include_custom_profile_fields": include_custom_profile_fields},
+        return self.client.get_user_by_id(
+            user_id, include_custom_profile_fields=include_custom_profile_fields
         )
 
     def get_message(
@@ -706,21 +460,6 @@ class ZulipClientWrapper:
             use_cache=not fresh,
         )
 
-    def update_message_flags(
-        self, messages: list[int], op: str, flag: str
-    ) -> dict[str, Any]:
-        """Add/remove a flag on a list of messages."""
-        payload = {"messages": messages, "op": op, "flag": flag}
-        if hasattr(self.client, "update_message_flags"):
-            response = self.client.update_message_flags(payload)
-        else:
-            response = self.client.call_endpoint(
-                "messages/flags", method="POST", request=payload
-            )
-        if response.get("result") == "success":
-            invalidate_realm_snapshots(self._base_url)
-        return response
-
     def register(self, **kwargs: Any) -> dict[str, Any]:
         """Register an event queue, with narrow operators in the server's names."""
         if kwargs.get("narrow"):
@@ -729,11 +468,7 @@ class ZulipClientWrapper:
 
     def deregister(self, queue_id: str, timeout: float | None = None) -> dict[str, Any]:
         """Delete an event queue by ID."""
-        if hasattr(self.client, "deregister"):
-            return self.client.deregister(queue_id, timeout=timeout)
-        return self.client.call_endpoint(
-            "events", method="DELETE", request={"queue_id": queue_id}
-        )
+        return self.client.deregister(queue_id, timeout=timeout)
 
     def get_events(self, **kwargs: Any) -> dict[str, Any]:
         """Poll events from a queue (long-poll capable)."""
@@ -744,75 +479,11 @@ class ZulipClientWrapper:
             "events", method="GET", request=kwargs, timeout=timeout, longpolling=False
         )
 
-    # Convenience methods referenced by users_v25
-    def update_user(self, user_id: int, **updates: Any) -> dict[str, Any]:
-        if hasattr(self.client, "update_user"):
-            try:
-                return self.client.update_user(user_id, **updates)
-            except TypeError:
-                return self.client.update_user({"user_id": user_id, **updates})
-        return self.client.call_endpoint(
-            f"users/{user_id}", method="PATCH", request=updates
-        )
-
-    def update_presence(
-        self, status: str, ping_only: bool = False, new_user_input: bool = True
-    ) -> dict[str, Any]:
-        if hasattr(self.client, "update_presence"):
-            return self.client.update_presence(
-                {
-                    "status": status,
-                    "ping_only": ping_only,
-                    "new_user_input": new_user_input,
-                }
-            )
-        return self.client.call_endpoint(
-            "users/me/presence",
-            method="POST",
-            request={
-                "status": status,
-                "ping_only": ping_only,
-                "new_user_input": new_user_input,
-            },
-        )
-
     def upload_file(self, file_content: bytes, filename: str) -> dict[str, Any]:
-        """Upload a file to Zulip.
-
-        Args:
-            file_content: The file content as bytes
-            filename: The name of the file
-
-        Returns:
-            API response with upload details including 'uri' field
-        """
-        import io
-
-        # The Zulip client expects a file-like object
+        """Upload bytes under a file name; the response carries the file's URL."""
         file_obj = io.BytesIO(file_content)
         file_obj.name = filename
-
-        if hasattr(self.client, "upload_file"):
-            return self.client.upload_file(file_obj)
-
-        # Fallback to direct API call
-        import requests
-
-        url = f"{self.base_url}/api/v1/user_uploads"
-        files = {"file": (filename, file_content)}
-
-        # Use proper authentication format
-        import base64
-
-        auth_string = f"{self.client.email}:{self.client.api_key}"
-        auth_bytes = base64.b64encode(auth_string.encode()).decode()
-        headers = {"Authorization": f"Basic {auth_bytes}"}
-
-        response = requests.post(url, files=files, headers=headers, timeout=30)
-        if response.status_code == 200:
-            return {"result": "success", **response.json()}
-        else:
-            return {"result": "error", "msg": f"Upload failed: {response.text}"}
+        return self.client.upload_file(file_obj)
 
     def get_daily_summary(
         self, streams: list[str] | None = None, hours_back: int = 24
@@ -894,12 +565,3 @@ class ZulipClientWrapper:
             ]
         )
         return summary
-
-
-# Export list for compatibility wrapper
-__all__ = [
-    "ZulipClientWrapper",
-    "ZulipMessage",
-    "ZulipStream",
-    "ZulipUser",
-]

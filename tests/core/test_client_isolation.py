@@ -102,16 +102,6 @@ def test_get_client_reuses_only_matching_configuration_and_identity(
     assert config.get_client() is not bot
 
 
-def test_search_failure_never_removes_search_constraint(manager):
-    wrapper = ZulipClientWrapper(manager)
-    wrapper.get_messages_raw = MagicMock(
-        side_effect=[RuntimeError("search failed"), {"messages": ["unrelated"]}]
-    )
-    with pytest.raises(RuntimeError, match="search failed"):
-        wrapper.search_messages("secret")
-    assert wrapper.get_messages_raw.call_count == 1
-
-
 def test_message_time_window_uses_utc(manager):
     wrapper = ZulipClientWrapper(manager)
     recent = {

@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shlex
 import shutil
 import sys
 import tempfile
@@ -21,7 +20,24 @@ from zulip import Client
 
 from . import __version__
 from .config import load_zuliprc_credentials
-from .integrations.registry import _render_for_client
+from .integrations.registry import _build_base_config, _render_for_client
+
+# Client id in the integration registry, and what to call it. The last entry is
+# the fallback for an unknown choice.
+CLIENTS = [
+    ("claude-code", "Claude Code (CLI)"),
+    ("claude-desktop", "Claude Desktop"),
+    ("gemini", "Gemini CLI"),
+    ("codex", "Codex"),
+    ("cursor", "Cursor"),
+    ("windsurf", "Windsurf"),
+    ("vscode", "VS Code / GitHub Copilot"),
+    ("opencode", "OpenCode"),
+    ("antigravity", "Antigravity"),
+    ("copilot", "Copilot CLI"),
+    ("pancode", "PanCode"),
+    ("generic", "Another client (print JSON)"),
+]
 
 # ANSI colors for terminal output
 BLUE = "\033[94m"
@@ -53,7 +69,7 @@ def print_header() -> None:
     print("This wizard will:")
     print("  1. Find zuliprc files on your system")
     print("  2. Validate your Zulip credentials")
-    print("  3. Choose core (13) or extended (53) tool mode")
+    print("  3. Choose the core or the full tool set")
     print("  4. Generate MCP client configuration")
     print("=" * 48 + "\n")
 
@@ -291,16 +307,6 @@ def get_mcp_client_config_path(client_type: str) -> Path | None:
                 return p
         return home / ".gemini" / "settings.json"
 
-    if client_type == "claude-code":
-        paths = [
-            home / ".claude.json",
-            home / ".config" / "claude-code" / "settings.json",
-        ]
-        for p in paths:
-            if p.exists():
-                return p
-        return None
-
     if client_type == "codex":
         return home / ".codex" / "config.toml"
 
@@ -327,78 +333,6 @@ def get_mcp_client_config_path(client_type: str) -> Path | None:
         return home / ".gemini" / "antigravity" / "mcp_config.json"
 
     return None
-
-
-def _build_args(
-    user_config: dict[str, Any],
-    bot_config: dict[str, Any] | None,
-    *,
-    extended_tools: bool,
-    use_uvx: bool,
-) -> list[str]:
-    """Build MCP server command args."""
-    if use_uvx:
-        # Pinned to this version: an unpinned uvx runs whatever the index
-        # serves at each start, with the Zulip key.
-        args = [
-            f"zulipchat-mcp@{__version__}",
-            "--zulip-config-file",
-            user_config["path"],
-        ]
-    else:
-        args = ["run", "zulipchat-mcp", "--zulip-config-file", user_config["path"]]
-
-    if bot_config:
-        args.extend(["--zulip-bot-config-file", bot_config["path"]])
-
-    if extended_tools:
-        args.append("--extended-tools")
-
-    return args
-
-
-def generate_mcp_config(
-    user_config: dict[str, Any],
-    bot_config: dict[str, Any] | None = None,
-    *,
-    extended_tools: bool = False,
-    use_uvx: bool = False,
-) -> dict[str, Any]:
-    """Generate MCP server configuration."""
-    command = (
-        (shutil.which("uvx") or "uvx") if use_uvx else (shutil.which("uv") or "uv")
-    )
-    args = _build_args(
-        user_config,
-        bot_config,
-        extended_tools=extended_tools,
-        use_uvx=use_uvx,
-    )
-    return {
-        "command": command,
-        "args": args,
-    }
-
-
-def generate_claude_code_command(
-    user_config: dict[str, Any],
-    bot_config: dict[str, Any] | None = None,
-    *,
-    extended_tools: bool = False,
-) -> str:
-    """Generate `claude mcp add` command for Claude Code."""
-    parts = ["claude mcp add zulipchat"]
-    parts.append(shlex.join(["-e", f"ZULIP_CONFIG_FILE={user_config['path']}"]))
-
-    if bot_config:
-        parts.append(shlex.join(["-e", f"ZULIP_BOT_CONFIG_FILE={bot_config['path']}"]))
-
-    cmd_tail = f"-- uvx zulipchat-mcp@{__version__}"
-    if extended_tools:
-        cmd_tail += " --extended-tools"
-    parts.append(cmd_tail)
-
-    return " \\\n  ".join(parts)
 
 
 def write_config_to_file(
@@ -454,35 +388,34 @@ def write_config_to_file(
         return False
 
 
-def _render_vscode_config(base: dict[str, Any]) -> dict[str, Any]:
-    """Render VS Code/Copilot config shape."""
-    return {
-        "type": "stdio",
-        "command": base["command"],
-        "args": base["args"],
-    }
-
-
-def _render_opencode_config(base: dict[str, Any]) -> dict[str, Any]:
-    """Render OpenCode config shape."""
-    return {
-        "type": "local",
-        "enabled": True,
-        "command": [base["command"], *base["args"]],
-    }
-
-
-def _print_config_block(title: str, payload: dict[str, Any]) -> None:
-    """Print a formatted JSON block."""
-    print(f"\n{BOLD}{title}{RESET}")
-    print(json.dumps(payload, indent=2))
+def configure_client(client: str, label: str, base: dict[str, Any]) -> None:
+    """Print one client's configuration and offer to write it where that is safe."""
+    if client != "claude-code":
+        # Desktop applications often start without the shell's PATH.
+        base = {**base, "command": shutil.which("uvx") or base["command"]}
+    rendered = _render_for_client(client, base, user_scope=True)
+    if client == "claude-code":
+        print(f"\n{BOLD}Run this command to add the MCP server:{RESET}\n")
+        print(rendered)
+        return
+    print(f"\n{BOLD}{label} configuration{RESET}")
+    print(rendered)
+    config_path = get_mcp_client_config_path(client)
+    if config_path is None:
+        return
+    if config_path.suffix != ".json":
+        print(f"Add this to {config_path}")
+        return
+    if prompt(f"\nWrite to {config_path}? [y/N]", default="n").lower() == "y":
+        ((root_key, servers),) = json.loads(rendered).items()
+        write_config_to_file(config_path, "zulipchat", servers["zulipchat"], root_key)
 
 
 def _select_tool_mode() -> bool:
     """Prompt for core vs extended tool mode."""
     print(f"\n{BOLD}Step 4: Tool Mode{RESET}")
-    print("  1. Core mode (13 tools, default)")
-    print("  2. Extended mode (53 tools)")
+    print("  1. Core tools (default)")
+    print("  2. All tools")
     choice = prompt("Choice", default="1")
     return choice.strip() == "2"
 
@@ -534,117 +467,26 @@ def main(argv: list[str] | None = None) -> None:
     # Step 5: Generate configuration
     print(f"\n{BOLD}Step 5: Generate Configuration{RESET}")
     print("Which MCP client are you configuring?")
-    print("  1. Claude Code (CLI)")
-    print("  2. Claude Desktop")
-    print("  3. Gemini CLI")
-    print("  4. Codex")
-    print("  5. Cursor")
-    print("  6. Windsurf")
-    print("  7. VS Code / GitHub Copilot")
-    print("  8. OpenCode")
-    print("  9. Antigravity")
-    print(" 10. Show generic JSON only")
-
-    client_choice = prompt("Choice", default="1")
-
-    # Use uvx-style args for generated snippets for easier distribution
-    mcp_config = generate_mcp_config(
-        user_config,
-        bot_config,
-        extended_tools=extended_tools,
-        use_uvx=True,
+    for number, (_, label) in enumerate(CLIENTS, 1):
+        print(f"  {number}. {label}")
+    choice = prompt("Choice", default="1")
+    valid = choice.isdigit() and 1 <= int(choice) <= len(CLIENTS)
+    client, label = CLIENTS[int(choice) - 1] if valid else CLIENTS[-1]
+    configure_client(
+        client,
+        label,
+        _build_base_config(
+            user_config["path"],
+            bot_config["path"] if bot_config else None,
+            extended_tools,
+        ),
     )
-
-    if client_choice == "1":
-        print(f"\n{BOLD}Run this command to add the MCP server:{RESET}\n")
-        print(
-            generate_claude_code_command(
-                user_config,
-                bot_config,
-                extended_tools=extended_tools,
-            )
-        )
-        print()
-
-    elif client_choice == "2":
-        config_path = get_mcp_client_config_path("claude-desktop")
-        payload = {"zulipchat": mcp_config}
-        _print_config_block("Claude Desktop configuration", payload)
-        if config_path:
-            write_to_file = prompt(f"\nWrite to {config_path}? [y/N]", default="n")
-            if write_to_file.lower() == "y":
-                write_config_to_file(config_path, "zulipchat", mcp_config)
-
-    elif client_choice == "3":
-        config_path = get_mcp_client_config_path("gemini")
-        payload = {"mcpServers": {"zulipchat": mcp_config}}
-        _print_config_block("Gemini CLI configuration", payload)
-        if config_path:
-            write_to_file = prompt(f"\nWrite to {config_path}? [y/N]", default="n")
-            if write_to_file.lower() == "y":
-                write_config_to_file(config_path, "zulipchat", mcp_config)
-
-    elif client_choice == "4":
-        config_path = get_mcp_client_config_path("codex")
-        print(f"\n{BOLD}Codex configuration (config.toml){RESET}")
-        print(_render_for_client("codex", mcp_config))
-        if config_path:
-            print(f"Suggested path: {config_path}")
-
-    elif client_choice == "5":
-        config_path = get_mcp_client_config_path("cursor")
-        payload = {"mcpServers": {"zulipchat": mcp_config}}
-        _print_config_block("Cursor configuration", payload)
-        if config_path:
-            print(f"Suggested path: {config_path}")
-
-    elif client_choice == "6":
-        config_path = get_mcp_client_config_path("windsurf")
-        payload = {"mcpServers": {"zulipchat": mcp_config}}
-        _print_config_block("Windsurf configuration", payload)
-        if config_path:
-            print(f"Suggested path: {config_path}")
-
-    elif client_choice == "7":
-        config_path = get_mcp_client_config_path("vscode")
-        vscode_server = _render_vscode_config(mcp_config)
-        payload = {"servers": {"zulipchat": vscode_server}}
-        _print_config_block("VS Code / Copilot configuration", payload)
-        if config_path:
-            print(f"Suggested path: {config_path}")
-            write_to_file = prompt(f"\nWrite to {config_path}? [y/N]", default="n")
-            if write_to_file.lower() == "y":
-                write_config_to_file(
-                    config_path,
-                    "zulipchat",
-                    vscode_server,
-                    root_key="servers",
-                )
-
-    elif client_choice == "8":
-        config_path = get_mcp_client_config_path("opencode")
-        opencode_server = _render_opencode_config(mcp_config)
-        payload = {"mcp": {"zulipchat": opencode_server}}
-        _print_config_block("OpenCode configuration", payload)
-        if config_path:
-            print(f"Suggested path: {config_path}")
-
-    elif client_choice == "9":
-        config_path = get_mcp_client_config_path("antigravity")
-        payload = {"mcpServers": {"zulipchat": mcp_config}}
-        _print_config_block("Antigravity configuration", payload)
-        if config_path:
-            print(f"Suggested path: {config_path}")
-
-    else:
-        payload = {"mcpServers": {"zulipchat": mcp_config}}
-        _print_config_block("Generic MCP server configuration", payload)
 
     print(f"\n{GREEN}{BOLD}Setup Complete!{RESET}")
     print(f"\nUser: {user_config['name']} ({user_config['email']})")
     if bot_config:
         print(f"Bot:  {bot_config['name']} ({bot_config['email']})")
-    print(f"Tool mode: {'Extended (53)' if extended_tools else 'Core (13)'}")
+    print(f"Tools: {'all' if extended_tools else 'core'}")
     print("\nRestart your MCP client to apply changes.")
 
 

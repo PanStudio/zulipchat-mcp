@@ -63,40 +63,7 @@ def test_topic_visibility_rejects_unsupported_policy(wrapper, level, policy):
     wrapper.client.call_endpoint.assert_not_called()
 
 
-def test_delete_topic_repeats_until_complete(wrapper):
-    wrapper.client.call_endpoint.side_effect = [
-        {"result": "success", "complete": False},
-        {"result": "success", "complete": True},
-    ]
-    result = wrapper.delete_topic(42, "Topic")
-    assert result["complete"] is True
-    assert result["batches"] == 2
-    wrapper.client.call_endpoint.assert_called_with(
-        "streams/42/delete_topic", method="POST", request={"topic_name": "Topic"}
-    )
-
-
-def test_delete_topic_stops_at_batch_budget_and_on_error(wrapper):
-    wrapper.client.call_endpoint.return_value = {"result": "success", "complete": False}
-    assert wrapper.delete_topic(42, "Topic", max_batches=3)["batches"] == 3
-    wrapper.client.call_endpoint.reset_mock()
-    wrapper.client.call_endpoint.return_value = {"result": "error", "msg": "nope"}
-    result = wrapper.delete_topic(42, "Topic")
-    assert result["result"] == "error"
-    assert wrapper.client.call_endpoint.call_count == 1
-
-
-def test_subscription_property_fallback_uses_post(wrapper):
-    properties = [{"stream_id": 42, "property": "color", "value": "#aabbcc"}]
-    wrapper.update_subscription_settings(properties)
-    wrapper.client.call_endpoint.assert_called_once_with(
-        "users/me/subscriptions/properties",
-        method="POST",
-        request={"subscription_data": properties},
-    )
-
-
-def test_message_reads_cache_rendering_separately_and_mutations_expire_it(wrapper):
+def test_message_reads_cache_rendering_separately(wrapper):
     wrapper.client.call_endpoint.return_value = {
         "result": "success",
         "message": {"id": 1, "content": "sample"},
@@ -105,12 +72,8 @@ def test_message_reads_cache_rendering_separately_and_mutations_expire_it(wrappe
     assert wrapper.get_message(1)["_cache"]["hit"] is True
     assert wrapper.get_message(1, apply_markdown=False)["_cache"]["hit"] is False
     assert wrapper.client.call_endpoint.call_count == 2
-    wrapper.client.update_message = MagicMock(return_value={"result": "success"})
-    wrapper.edit_message(1, content="Changed")
-    assert wrapper.get_message(1)["_cache"]["hit"] is False
-    assert wrapper.client.call_endpoint.call_count == 3
     assert wrapper.get_message(1, fresh=True)["_cache"]["max_age_seconds"] == 0
-    assert wrapper.client.call_endpoint.call_count == 4
+    assert wrapper.client.call_endpoint.call_count == 3
 
 
 @pytest.mark.asyncio

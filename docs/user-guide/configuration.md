@@ -111,7 +111,6 @@ callers to separate Zulip users. See the [HTTP deployment notes](../../README.md
 - `ZULIPCHAT_EXTENDED_TOOLS=1`: enable extended tool registration
 - `ZULIPCHAT_FILE_ROOT=DIR`: local file root when `--file-root` is not given
 - `MCP_DEBUG=true`: debug logging
-- `MCP_PORT=3000`: internal port metadata value
 
 `ZULIPCHAT_DB_PATH` and `ZULIPCHAT_MENTION_ALLOW` are no longer read.
 

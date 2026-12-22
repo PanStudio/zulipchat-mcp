@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.zulipchat_mcp.config import ConfigManager, ZulipConfig
-from src.zulipchat_mcp.core.client import ZulipClientWrapper, ZulipMessage
+from src.zulipchat_mcp.core.client import ZulipClientWrapper
 
 
 class TestZulipClientWrapper:
@@ -107,6 +107,7 @@ class TestZulipClientWrapper:
             site="https://chat.zulip.org",
             retry_on_errors=False,
             client="zulipchat-mcp",
+            config_file=None,
         )
 
     def test_send_message_stream(self, mock_config_manager, mock_zulip_client):
@@ -185,30 +186,6 @@ class TestZulipClientWrapper:
         assert args["anchor"] == "newest"
         assert args["num_before"] == 10
 
-    def test_get_messages_typed(self, mock_config_manager, mock_zulip_client):
-        """Test getting typed messages."""
-        wrapper = ZulipClientWrapper(config_manager=mock_config_manager)
-        mock_zulip_client.get_messages.return_value = {
-            "result": "success",
-            "messages": [
-                {
-                    "id": 1,
-                    "sender_full_name": "Alice",
-                    "sender_email": "alice@example.com",
-                    "timestamp": 1234567890,
-                    "content": "hi",
-                    "type": "stream",
-                    "display_recipient": "general",
-                    "subject": "topic",
-                }
-            ],
-        }
-
-        messages = wrapper.get_messages()
-        assert len(messages) == 1
-        assert isinstance(messages[0], ZulipMessage)
-        assert messages[0].sender_full_name == "Alice"
-
     def test_get_streams_caching(self, mock_config_manager, mock_zulip_client):
         """Test get_streams uses cache."""
         wrapper = ZulipClientWrapper(config_manager=mock_config_manager)
@@ -245,32 +222,6 @@ class TestZulipClientWrapper:
 
         assert result["result"] == "success"
         mock_zulip_client.upload_file.assert_called()
-
-    def test_upload_file_fallback(self, mock_config_manager, mock_zulip_client):
-        """Test upload_file fallback to requests."""
-        wrapper = ZulipClientWrapper(config_manager=mock_config_manager)
-
-        # Remove upload_file from client mock
-        del mock_zulip_client.upload_file
-
-        # Mock requests.post
-        # We need to make sure requests is importable even if not installed in env?
-        # It is in dependencies.
-        with patch("requests.post") as mock_post:
-            mock_post.return_value.status_code = 200
-            mock_post.return_value.json.return_value = {"uri": "url"}
-
-            # We need client.email and api_key set
-            mock_zulip_client.email = "test@example.com"
-            mock_zulip_client.api_key = "key"
-            mock_zulip_client.base_url = "https://chat.zulip.org"
-
-            # Trigger property to set _base_url in wrapper
-            _ = wrapper.client
-
-            result = wrapper.upload_file(b"data", "file.txt")
-            assert result["result"] == "success"
-            mock_post.assert_called()
 
     def test_get_daily_summary(self, mock_config_manager, mock_zulip_client):
         """Test daily summary generation."""

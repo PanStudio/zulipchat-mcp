@@ -12,7 +12,6 @@ MAX_CONTENT_CHARS = 50000
 
 MessageId = Annotated[int, Field(gt=0, description="Zulip message ID.")]
 UserId = Annotated[int, Field(gt=0, description="Zulip user ID.")]
-StreamId = Annotated[int, Field(gt=0, description="Zulip channel (stream) ID.")]
 MessageIds = Annotated[
     list[Annotated[int, Field(gt=0)]],
     Field(min_length=1, max_length=1000, description="Zulip message IDs."),

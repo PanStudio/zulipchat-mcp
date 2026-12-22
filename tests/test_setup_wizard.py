@@ -8,8 +8,8 @@ import pytest
 
 from src.zulipchat_mcp import __version__
 from src.zulipchat_mcp.setup_wizard import (
-    generate_claude_code_command,
-    generate_mcp_config,
+    CLIENTS,
+    configure_client,
     get_mcp_client_config_path,
     scan_for_zuliprc_files,
     select_identity,
@@ -139,40 +139,6 @@ class TestValidateZuliprc:
         """Test handling of missing file."""
         result = validate_zuliprc(tmp_path / "nonexistent", silent=True)
         assert result is None
-
-
-class TestGenerateMcpConfig:
-    """Tests for config generation."""
-
-    def test_user_only_config(self):
-        """Test config generation with user credentials only."""
-        user_config = {"path": "/path/to/zuliprc"}
-        config = generate_mcp_config(user_config)
-
-        assert "uv" in config["command"]
-        assert "zulipchat-mcp" in config["args"][1]
-        assert "--zulip-config-file" in config["args"]
-        assert "/path/to/zuliprc" in config["args"]
-        assert "--zulip-bot-config-file" not in config["args"]
-
-    def test_user_and_bot_config(self):
-        """Test config generation with both identities."""
-        user_config = {"path": "/path/to/user"}
-        bot_config = {"path": "/path/to/bot"}
-        config = generate_mcp_config(user_config, bot_config)
-
-        assert "--zulip-bot-config-file" in config["args"]
-        assert "/path/to/bot" in config["args"]
-
-    def test_generate_claude_code_command(self):
-        """Test claude code command generation."""
-        user_config = {"path": "/path/to/user"}
-        bot_config = {"path": "/path/to/bot"}
-        cmd = generate_claude_code_command(user_config, bot_config)
-
-        assert "claude mcp add zulipchat" in cmd
-        assert "-e ZULIP_CONFIG_FILE=/path/to/user" in cmd
-        assert "-e ZULIP_BOT_CONFIG_FILE=/path/to/bot" in cmd
 
 
 class TestWriteConfigToFile:
@@ -340,10 +306,39 @@ class TestWizardSafety:
 
         assert _plain("Eve\x1b[2J\x1b]0;owned\x07 Admin\r\n") == "Eve[2J]0;owned Admin"
 
-    def test_generated_commands_pin_this_version(self):
-        from src.zulipchat_mcp import __version__
 
-        config = generate_mcp_config({"path": "/u"}, use_uvx=True)
-        assert config["args"][0] == f"zulipchat-mcp@{__version__}"
-        command = generate_claude_code_command({"path": "/u"})
-        assert f"-- uvx zulipchat-mcp@{__version__}" in command
+class TestConfigureClient:
+    """What the wizard prints and writes comes from the integration registry."""
+
+    BASE = {"command": "uvx", "args": [f"zulipchat-mcp@{__version__}"]}
+
+    @pytest.mark.parametrize("client", [client for client, _ in CLIENTS])
+    def test_every_client_prints_a_pinned_configuration(
+        self, client, capsys, monkeypatch, tmp_path
+    ):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr("builtins.input", lambda _: "")
+        configure_client(client, client, self.BASE)
+        assert f"zulipchat-mcp@{__version__}" in capsys.readouterr().out
+        assert not list(tmp_path.rglob("*.json"))  # Enter writes nothing
+
+    @pytest.mark.parametrize(
+        ("client", "root_key"),
+        [("claude-desktop", "mcpServers"), ("vscode", "servers"), ("opencode", "mcp")],
+    )
+    def test_yes_writes_the_server_under_the_clients_own_key(
+        self, client, root_key, monkeypatch, tmp_path
+    ):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr("builtins.input", lambda _: "y")
+        configure_client(client, client, self.BASE)
+        written = json.loads(get_mcp_client_config_path(client).read_text())
+        assert list(written) == [root_key] and "zulipchat" in written[root_key]
+
+    def test_desktop_clients_get_the_full_path_to_uvx(self, monkeypatch, capsys):
+        monkeypatch.setattr("shutil.which", lambda command: f"/bin/{command}")
+        monkeypatch.setattr("builtins.input", lambda _: "n")
+        configure_client("claude-desktop", "Claude Desktop", self.BASE)
+        assert '"command": "/bin/uvx"' in capsys.readouterr().out

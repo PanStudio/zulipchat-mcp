@@ -1,7 +1,6 @@
 """Caching implementation for ZulipChat MCP Server."""
 
 import difflib
-import hashlib
 import threading
 import time
 from typing import Any
@@ -22,11 +21,6 @@ class MessageCache:
         self.ttl = ttl
         self.max_entries = max_entries
         self._lock = threading.RLock()
-
-    def _make_key(self, *args: Any, **kwargs: Any) -> str:
-        """Create cache key from arguments."""
-        key_data = str(args) + str(sorted(kwargs.items()))
-        return hashlib.sha256(key_data.encode()).hexdigest()
 
     def get(self, key: str) -> Any | None:
         """Get value from cache.
@@ -71,11 +65,6 @@ class MessageCache:
         with self._lock:
             self.cache.clear()
 
-    def size(self) -> int:
-        """Get number of cached items."""
-        with self._lock:
-            return len(self.cache)
-
 
 class StreamCache:
     """Cache for stream information."""
@@ -95,10 +84,6 @@ class StreamCache:
     def set_streams(self, streams: list[Any]) -> None:
         """Cache streams list."""
         self.cache.set("streams_list", streams)
-
-    def get_stream_info(self, stream_name: str) -> dict[str, Any] | None:
-        """Get cached stream information."""
-        return self.cache.get(f"stream_{stream_name}")
 
 
 class UserCache:
@@ -167,7 +152,3 @@ class UserCache:
             return {"email": email, "matched": matched, "confidence": round(score, 2)}
 
         return {"email": None, "matched": None, "confidence": 0.0}
-
-
-# Global cache instances
-# LRU cache for frequently accessed data

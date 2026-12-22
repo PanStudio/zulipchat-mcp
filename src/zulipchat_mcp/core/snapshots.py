@@ -39,8 +39,6 @@ class ReadSnapshots:
         self._flights = [threading.Lock() for _ in range(16)]
         self._state_lock = threading.Lock()
         self._generation = 0
-        self.hits = 0
-        self.misses = 0
         self.path: Path | None = None
         if _root is not None:
             _root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -111,10 +109,8 @@ class ReadSnapshots:
             hit = saved is not None
             if hit:
                 assert saved is not None
-                self.hits += 1
                 response, captured = saved
             else:
-                self.misses += 1
                 response = loader()
                 captured = time.time()
                 if response.get("result") != "success":

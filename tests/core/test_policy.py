@@ -193,3 +193,23 @@ def test_an_unknown_outcome_is_logged_and_a_broken_log_never_fails_a_send(
     (tmp_path / "file").write_text("")
     monkeypatch.setattr(policy, "change_log", tmp_path / "file" / "changes.jsonl")
     assert zulip.wrapper.send_message("channel", "dev", "hi", "t")["id"] == 9
+
+
+@pytest.mark.parametrize(
+    ("method", "endpoint", "expired"),
+    [
+        ("POST", "messages/flags/narrow", True),
+        ("POST", "messages/5/reactions", True),
+        ("POST", "typing", False),
+        ("GET", "messages", False),
+    ],
+)
+def test_every_change_expires_cached_reads(monkeypatch, method, endpoint, expired):
+    from zulipchat_mcp.core.api_budget import PoliteZulipClient
+
+    client = PoliteZulipClient.__new__(PoliteZulipClient)
+    monkeypatch.setattr(client, "_query", lambda *args: {"result": "success"})
+    calls = []
+    client.on_change = lambda: calls.append(1)
+    client.do_api_query({}, "v1/" + endpoint, method=method)
+    assert bool(calls) is expired
