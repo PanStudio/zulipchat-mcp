@@ -89,10 +89,12 @@ to an execution error.
 - `ZULIP_BOT_EMAIL`
 - `ZULIP_BOT_API_KEY`
 
-### Config file overrides
+### Config files
 
 - `ZULIP_CONFIG_FILE`
 - `ZULIP_BOT_CONFIG_FILE`
+
+`--zulip-config-file` and `--zulip-bot-config-file` win over these.
 
 ### HTTP Transport & Security
 

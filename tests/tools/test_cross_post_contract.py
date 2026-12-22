@@ -33,6 +33,7 @@ def test_message_wrapper_rendering_option(apply_markdown, feature_level):
 
 async def test_cross_post_wire_preserves_markdown_and_captured_identity(monkeypatch):
     raw = "**bold** [link](https://example.test) @**Alice**\n```\ncode\n```"
+    copied = raw.replace("@**Alice**", "@_**Alice**")  # shown, but not notified
     first = MagicMock()
     other = MagicMock()
 
@@ -64,8 +65,8 @@ async def test_cross_post_wire_preserves_markdown_and_captured_identity(monkeypa
         ).structured_content
     assert result["successful"] == 2
     assert [call.args for call in first.send_message.call_args_list] == [
-        ("stream", "one", raw, "topic"),
-        ("stream", "two", raw, "topic"),
+        ("stream", "one", copied, "topic"),
+        ("stream", "two", copied, "topic"),
     ]
     other.send_message.assert_not_called()
 

@@ -19,6 +19,15 @@ All notable changes to ZulipChat MCP are documented in this file.
 - `server_info` reports the package version. The server advertises its icon. `server.json` no longer lists a localhost `remotes` entry, and core mode is described as 13 tools.
 - The checked-in templates under `integrations/` no longer carry copies of the `zulipchat` Agent Skill; `zulipchat-mcp-integrate export` still writes it, and `pancode/`, the repository's Agent Plugin, is the one checked-in copy outside the package. The `integrations/cursor`, `windsurf`, `gemini-cli` and `antigravity` templates are folded into `integrations/generic/mcpServers.fragment.json`, which they duplicated.
 
+- **Breaking: a named config file wins over the environment.** `--zulip-config-file` and `--zulip-bot-config-file` now take precedence over `ZULIP_CONFIG_FILE` and `ZULIP_BOT_CONFIG_FILE`; it was the other way round. A host that set `ZULIP_CONFIG_FILE`, as the setup wizard's Claude Code command does, made `teleport_chat` open the owner's account instead of the agent bot's, so the handoff failed.
+
+### Fixed
+- `cross_post_message` silences the mentions it copies (`@**Name**` becomes `@_**Name**`), so sharing a message with `@**all**` into 20 channels no longer notifies all of them.
+- `ask_owner` silences mentions and redacts secrets in the question, as everything else the bridge posts already did.
+- The bridge sends an answer or question again when Zulip refuses it with a rate limit, instead of dropping it.
+- A status message posted just as a turn ends is marked finished instead of saying "Working" forever.
+- The publish workflow no longer looks for a literal version in `tools/system.py`, which would have failed the next release. `release_preflight.py` checks every version.
+
 ### Added
 - PanCode exports declare `toolPathArguments` (`upload_file.file_path` read, `download_file.download_path` write), so PanCode checks those paths against its own read scope and write roots before a call reaches the server.
 

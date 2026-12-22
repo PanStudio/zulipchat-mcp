@@ -19,7 +19,7 @@ from ..config import get_bot_client, get_client, get_config_manager
 from ..core.client import ZulipClientWrapper
 from ..core.errors import api_error, error_object, internal_error, tool_error
 from ..core.security import local_access_allowed
-from ..utils.redaction import redact, secret_values
+from ..utils.redaction import redact, secret_values, silence_mentions
 from .params import MAX_CONTENT_CHARS, Content, Fresh, MessageId, Name
 
 _agent_secrets: list[str] | None = None
@@ -468,7 +468,8 @@ async def cross_post_message(
             return api_error(msg_result, "Source message not found")
 
         source_msg = msg_result.get("message", {})
-        source_content = source_msg.get("content", "")
+        # A copy must not notify the people the original already notified.
+        source_content = silence_mentions(source_msg.get("content", ""))
         source_topic = source_msg.get("subject", "")
         source_stream = source_msg.get("display_recipient", "")
 

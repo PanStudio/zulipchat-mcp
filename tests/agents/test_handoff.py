@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from zulipchat_mcp.agents.store import BridgeStore
-from zulipchat_mcp.tools import handoff
+from zulipchat_mcp.tools import handoff, messaging
 
 
 @pytest.fixture
@@ -42,6 +42,17 @@ async def test_question_is_posted_in_place_and_answered_by_the_bridge(bridged):
     args = client.send_message.call_args.args
     assert args[0:2] == ("stream", 5) and args[3] == "Release"
     assert "Which branch?" in args[2]
+
+
+@pytest.mark.asyncio
+async def test_question_pings_nobody_and_carries_no_secret(bridged, monkeypatch):
+    _, client = bridged
+    monkeypatch.setenv("DEPLOY_API_TOKEN", "not-a-real-token-123")
+    monkeypatch.setattr(messaging, "_agent_secrets", None)
+    await handoff.ask_owner("@**all** use not-a-real-token-123?", wait_seconds=0)
+    posted = client.send_message.call_args.args[2]
+    assert "@_**all**" in posted and "[redacted]" in posted
+    assert "not-a-real-token-123" not in posted
 
 
 @pytest.mark.asyncio

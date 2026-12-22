@@ -142,9 +142,11 @@ class ConfigManager:
         cli_debug: bool | None = None,
     ) -> ZulipConfig:
         """Load configuration from env/CLI/defaults with zuliprc + env support."""
-        # Check environment for config file paths
-        final_config_file = self._get_config_file() or cli_config_file
-        final_bot_config_file = self._get_bot_config_file() or cli_bot_config_file
+        # A file named by the caller wins over the environment: the agent bridge
+        # opens a bot's zuliprc in processes where ZULIP_CONFIG_FILE names the
+        # owner's.
+        final_config_file = cli_config_file or self._get_config_file()
+        final_bot_config_file = cli_bot_config_file or self._get_bot_config_file()
 
         # Check standard locations if not provided
         if not final_config_file:
