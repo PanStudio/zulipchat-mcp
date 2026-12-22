@@ -109,8 +109,6 @@ packages = ["src/zulipchat_mcp"]
 [tool.uv]
 package = true
 managed = true
-# Hold dev-tool transitive filelock below releases younger than two weeks.
-constraint-dependencies = ["filelock<4.2.7"]
 
 [tool.uv.sources]
 
