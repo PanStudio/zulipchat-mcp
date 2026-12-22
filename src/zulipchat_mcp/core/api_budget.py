@@ -1,4 +1,9 @@
-"""Principal-scoped Zulip request shaping without transparent network retries."""
+"""Keep one Zulip account inside its rate limit, using the server's own count.
+
+Zulip reports in every response how many requests the account has left. That
+count covers every process using the account, so it is the one shared limiter:
+nothing is spaced or refused here until it runs low.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +14,7 @@ from collections.abc import Callable, Mapping
 from email.utils import parsedate_to_datetime
 from typing import IO, Any
 from urllib.parse import urlsplit, urlunsplit
+from uuid import uuid4
 
 import requests
 import zulip
@@ -60,65 +66,53 @@ def rate_limit_error(delay: float, message: str) -> dict[str, Any]:
 
 
 class RequestBudget:
-    """One admission at a time; requests/long polls run outside the lock.
+    """Admit requests freely until the account is nearly out of them.
 
-    Spacing waits have a deadline. Cooldowns reject immediately and never make
-    a request or sleep until a potentially very distant server retry time.
+    Below LOW_WATER of the limit, requests are spread over the time left until
+    the server resets it. A wait longer than the caller's timeout is refused
+    with the delay, never slept through.
     """
+
+    LOW_WATER = 0.1
 
     def __init__(
         self,
-        spacing: float = 0.5,
         *,
         monotonic: Callable[[], float] = time.monotonic,
         wall_time: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        if not math.isfinite(spacing) or spacing <= 0:
-            raise ValueError("Request spacing must be positive and finite")
-        self.spacing = spacing
         self.monotonic = monotonic
         self.wall_time = wall_time
         self.sleep = sleep
         self._lock = threading.Lock()
-        self._next_launch = 0.0
         self._cooldown_until = 0.0
-        self._header_spacing = 0.0
-        self._header_until = 0.0
+        self._next_launch = 0.0
+        self._remaining = math.inf
+        self._low = 0.0
+        self._reset_at = 0.0
 
-    def admit(self, timeout: float = 2.0) -> dict[str, Any] | None:
-        if not math.isfinite(timeout) or timeout < 0:
-            raise ValueError("Admission timeout must be nonnegative and finite")
+    def admit(self, timeout: float = 10.0) -> dict[str, Any] | None:
+        """None when the request may go now, else a RATE_LIMIT_HIT result."""
         deadline = self.monotonic() + timeout
         while True:
-            if not self._lock.acquire(timeout=max(0.0, deadline - self.monotonic())):
-                return rate_limit_error(
-                    self.spacing, "Zulip admission deadline reached"
-                )
-            try:
+            with self._lock:
                 now = self.monotonic()
-                cooldown = self._cooldown_until - now
-                if cooldown > 0:
-                    return rate_limit_error(cooldown, "Zulip principal is cooling down")
-                delay = self._next_launch - now
-                if delay <= 0:
-                    if now > deadline:
-                        return rate_limit_error(
-                            self.spacing, "Zulip admission deadline reached"
-                        )
-                    interval = max(
-                        self.spacing,
-                        self._header_spacing if now < self._header_until else 0.0,
-                    )
-                    self._next_launch = now + interval
+                if now >= self._reset_at:
+                    self._remaining = math.inf
+                paced = self._remaining <= self._low
+                wait = max(self._cooldown_until, self._next_launch if paced else 0.0)
+                wait -= now
+                if wait <= 0:
+                    if paced:
+                        left = max(self._remaining, 1.0)
+                        self._next_launch = now + (self._reset_at - now) / left
+                    self._remaining -= 1
                     return None
-                if delay > max(0.0, deadline - now):
-                    return rate_limit_error(delay, "Zulip admission deadline reached")
-            finally:
-                self._lock.release()
-            # Never hold the admission lock while sleeping or doing network I/O.
-            # A concurrent response hook may impose cooldown during this wait.
-            self.sleep(delay)
+            if now + wait > deadline:
+                return rate_limit_error(wait, "Zulip's rate limit is nearly used up")
+            # Unlocked: a response arriving meanwhile may impose a cooldown.
+            self.sleep(wait)
 
     def observe(self, response: requests.Response) -> dict[str, Any] | None:
         """SDK-local response hook input: JSON plus official rate-limit headers."""
@@ -160,14 +154,10 @@ class RequestBudget:
         with self._lock:
             self._cooldown_until = max(self._cooldown_until, now + delay)
             effective_delay = max(0.0, self._cooldown_until - now)
-            if remaining is not None and remaining > 0 and reset_delay:
-                allowance = min(remaining, limit) if limit else remaining
-                self._header_spacing = reset_delay / allowance
-                self._header_until = now + reset_delay
-                # This response also governs the next, already scheduled launch.
-                self._next_launch = max(
-                    self._next_launch, now + max(self.spacing, self._header_spacing)
-                )
+            if remaining is not None and reset_delay:
+                self._remaining = remaining
+                self._low = self.LOW_WATER * (limit or 0.0)
+                self._reset_at = now + reset_delay
         if not limited:
             return None
         error = dict(payload)
@@ -191,13 +181,29 @@ def shared_budget(site: str, email: str) -> RequestBudget:
         return _BUDGETS[key]
 
 
-class PoliteZulipClient(zulip.Client):
-    """Drop-in SDK client: every query is admitted once, never retried here.
+# POST /messages accepts an Idempotency-Key from this feature level.
+IDEMPOTENT_SEND_LEVEL = 529
 
-    retry_on_errors remains accepted for signature compatibility but is disabled
-    deliberately, including after construction. Long polls get the SDK's 90s
-    timeout while avoiding its unconditional timeout-retry loop. Admission waits
-    are bounded independently of the network timeout.
+
+class _HeaderAdapter(requests.adapters.HTTPAdapter):
+    """Adds the Idempotency-Key of the send this thread is making."""
+
+    def __init__(self, state: threading.local) -> None:
+        super().__init__()
+        self.state = state
+
+    def add_headers(self, request: requests.PreparedRequest, **kwargs: Any) -> None:
+        key = getattr(self.state, "idempotency_key", None)
+        if key:
+            request.headers["Idempotency-Key"] = key
+
+
+class PoliteZulipClient(zulip.Client):
+    """SDK client that asks the budget before each request and never hides a retry.
+
+    The SDK's own retries are off: they would repeat writes whose first attempt
+    may have reached Zulip. Sends are the exception where the server can tell a
+    repeat from a new message (see send_message).
     """
 
     def __init__(
@@ -215,8 +221,7 @@ class PoliteZulipClient(zulip.Client):
         client_cert_key: str | None = None,
     ) -> None:
         self._budget: RequestBudget | None = None
-        self._response_state = threading.local()
-        self.admission_timeout = 2.0
+        self._state = threading.local()
         super().__init__(
             email=email,
             api_key=api_key,
@@ -237,12 +242,15 @@ class PoliteZulipClient(zulip.Client):
         hooks = self.session.hooks.setdefault("response", [])
         if self._observe_response not in hooks:
             hooks.append(self._observe_response)
+            for scheme in ("https://", "http://"):
+                self.session.mount(scheme, _HeaderAdapter(self._state))
 
     def _observe_response(
         self, response: requests.Response, **kwargs: Any
     ) -> requests.Response:
         assert self._budget is not None
-        self._response_state.error = self._budget.observe(response)
+        self._state.error = self._budget.observe(response)
+        self._state.status = response.status_code
         return response
 
     def do_api_query(
@@ -256,10 +264,10 @@ class PoliteZulipClient(zulip.Client):
     ) -> dict[str, Any]:
         if self._budget is None:
             self._budget = shared_budget(self.base_url, self.email)
-        error = self._budget.admit(self.admission_timeout)
+        error = self._budget.admit()
         if error is not None:
             return error
-        self._response_state.error = None
+        self._state.error = None
         self.retry_on_errors = False
         result = super().do_api_query(
             orig_request,
@@ -269,4 +277,29 @@ class PoliteZulipClient(zulip.Client):
             files=files,
             timeout=(90.0 if timeout is None else timeout) if longpolling else timeout,
         )
-        return self._response_state.error or result
+        return self._state.error or result
+
+    def send_message(self, message_data: dict[str, Any]) -> dict[str, Any]:
+        """Send once; repeat a send of unknown outcome only when that is safe.
+
+        With an Idempotency-Key the server recognizes the repeat and returns the
+        first message instead of posting a second one.
+        """
+        if self.feature_level < IDEMPOTENT_SEND_LEVEL:
+            return super().send_message(message_data)
+        self._state.idempotency_key = str(uuid4())
+        try:
+            try:
+                result = super().send_message(message_data)
+                unknown = (
+                    getattr(self._state, "status", 200) >= 500
+                    or result.get("code") == "IDEMPOTENCY_KEY_IN_USE"
+                )
+            except (requests.Timeout, requests.ConnectionError):
+                unknown = True
+            if unknown:
+                time.sleep(1)
+                result = super().send_message(message_data)
+            return result
+        finally:
+            self._state.idempotency_key = None
