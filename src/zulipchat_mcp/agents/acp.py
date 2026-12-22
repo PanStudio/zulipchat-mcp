@@ -336,7 +336,7 @@ class AcpAgent:
             self._signal(proc, signal.SIGTERM)
             try:
                 await asyncio.wait_for(proc.wait(), TERMINATE_GRACE_SECONDS)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 self._signal(proc, signal.SIGKILL)
                 await proc.wait()
         background = list(self._background)
@@ -373,7 +373,7 @@ class AcpAgent:
             limit = self.request_timeout if timeout == _DEFAULT_TIMEOUT else timeout
             try:
                 result = await asyncio.wait_for(future, limit)
-            except asyncio.TimeoutError as exc:
+            except TimeoutError as exc:
                 raise AcpError("timeout", f"{method} after {limit}s") from exc
         finally:
             self._pending.pop(request_id, None)

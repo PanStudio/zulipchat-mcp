@@ -7,7 +7,7 @@ Per-channel activity counts live in get_daily_summary.
 import asyncio
 import hashlib
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from difflib import SequenceMatcher
 from typing import Annotated, Any, Literal, TypedDict, cast
 
@@ -135,7 +135,7 @@ def compact_message(
     row: dict[str, Any] = {
         "id": msg["id"],
         "from": msg.get("sender_full_name"),
-        "time": datetime.fromtimestamp(msg["timestamp"], tz=timezone.utc).isoformat(
+        "time": datetime.fromtimestamp(msg["timestamp"], tz=UTC).isoformat(
             timespec="minutes"
         ),
     }
@@ -359,9 +359,9 @@ async def search_messages(
                 else datetime.fromisoformat(value.replace("Z", "+00:00"))
             )
             return (
-                parsed.replace(tzinfo=timezone.utc)
+                parsed.replace(tzinfo=UTC)
                 if parsed.tzinfo is None
-                else parsed.astimezone(timezone.utc)
+                else parsed.astimezone(UTC)
             )
 
         cutoff: datetime | None = None
@@ -374,7 +374,7 @@ async def search_messages(
                 return tool_error("last_hours must be a positive integer")
             if hours <= 0:
                 return tool_error("last_hours must be positive")
-            cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+            cutoff = datetime.now(UTC) - timedelta(hours=hours)
         elif last_days is not None:
             if isinstance(last_days, bool):
                 return tool_error("last_days must be a positive integer")
@@ -384,7 +384,7 @@ async def search_messages(
                 return tool_error("last_days must be a positive integer")
             if days <= 0:
                 return tool_error("last_days must be positive")
-            cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+            cutoff = datetime.now(UTC) - timedelta(days=days)
         try:
             after = parse_time(after_time) if after_time is not None else None
             before = parse_time(before_time) if before_time is not None else None

@@ -50,7 +50,7 @@
 - Provide an Agent Plugins 1.0.0 package alongside Claude's native plugin format.
   Keep host-specific execution and permission checks explicit.
 - Address confirmed findings from the independent Astra architecture review.
-- Keep Python 3.10 compatibility and validate current Python versions, local
+- Keep Python 3.11 compatibility and validate current Python versions, local
   source, and built wheels with fake credentials.
 
 Evidence and limitations: [v0.7.4 audit](docs/releases/v0.7.4-audit.md).

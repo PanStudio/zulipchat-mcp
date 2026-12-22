@@ -1,6 +1,6 @@
 """Tests for core/client.py."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -334,7 +334,7 @@ def test_daily_summary_uses_one_date_anchored_request():
     }
     wrapper = ZulipClientWrapper(config)
     sdk = MagicMock(feature_level=513)
-    now = datetime.now(timezone.utc).timestamp()
+    now = datetime.now(UTC).timestamp()
     sdk.get_messages.return_value = {
         "result": "success",
         "found_newest": False,

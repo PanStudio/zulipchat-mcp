@@ -38,10 +38,8 @@ def test_shell_snippets_preserve_metacharacters():
 
 
 def test_codex_snippet_round_trips_escaped_paths():
-    try:
-        import tomllib
-    except ImportError:
-        import tomli as tomllib
+    import tomllib
+
     value = 'C:\\Users\\name "quoted"\\zuliprc\nline'
     base = registry._build_base_config(value, None, False)
     parsed = tomllib.loads(registry._render_for_client("codex", base))

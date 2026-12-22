@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import format_datetime
 from unittest.mock import Mock, patch
 
@@ -156,7 +156,7 @@ def test_largest_json_header_and_reset_delay_wins(clock):
 def test_retry_after_http_date_and_non_json_429(clock):
     budget = clock.budget()
     deadline = format_datetime(
-        datetime.fromtimestamp(clock.wall + 7, tz=timezone.utc), usegmt=True
+        datetime.fromtimestamp(clock.wall + 7, tz=UTC), usegmt=True
     )
     reply = response(status=429, headers={"Retry-After": deadline})
     reply.json.side_effect = ValueError("not json")

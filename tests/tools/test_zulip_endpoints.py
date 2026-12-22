@@ -1,6 +1,6 @@
 """Plain async endpoint functions with a mocked client wrapper."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
@@ -162,7 +162,7 @@ async def test_reminders_list_create_delete(client):
     created = await schedule_messaging.create_reminder(
         message_id=42, deliver_at="2030-01-01T00:00:00Z", note="ship"
     )
-    expected_ts = int(datetime(2030, 1, 1, tzinfo=timezone.utc).timestamp())
+    expected_ts = int(datetime(2030, 1, 1, tzinfo=UTC).timestamp())
     call.assert_called_with(
         "reminders",
         method="POST",

@@ -150,7 +150,7 @@ Each tool does one kind of operation, so `readOnlyHint`/`destructiveHint` are ex
 
 ### Python Environment
 - **Critical**: never use pip. Use `uv run` for all Python operations.
-- Python 3.10+ required
+- Python 3.11+ required
 - Use `uv add <package>` for dependencies, `uv sync` to synchronize
 
 ### Code Style

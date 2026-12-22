@@ -2,7 +2,7 @@
 
 import asyncio
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -91,7 +91,7 @@ async def test_search_honors_upper_time_bound_sort_and_limit(monkeypatch):
     args = client.get_messages_raw.call_args.kwargs
     assert args["anchor"] == "date"
     assert datetime.fromisoformat(args["anchor_date"]) == datetime(
-        1970, 1, 1, 0, 0, 6, tzinfo=timezone.utc
+        1970, 1, 1, 0, 0, 6, tzinfo=UTC
     )
     assert args["num_after"] == 0
 

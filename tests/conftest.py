@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import tempfile
 from collections.abc import Callable, Generator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, Mock
@@ -261,7 +261,7 @@ def large_content() -> str:
 @pytest.fixture
 def mock_datetime():
     """Mock datetime for consistent testing."""
-    fixed_time = datetime(2024, 1, 15, 14, 30, 0, tzinfo=timezone.utc)
+    fixed_time = datetime(2024, 1, 15, 14, 30, 0, tzinfo=UTC)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr("zulipchat_mcp.tools.messaging_v25.datetime", Mock())
         mp.setattr("zulipchat_mcp.tools.messaging_v25.datetime.now", lambda: fixed_time)
@@ -324,7 +324,7 @@ class TestDataFactory:
             "id": id,
             "sender_full_name": sender.split("@")[0].title(),
             "sender_email": sender,
-            "timestamp": int(datetime.now(timezone.utc).timestamp()),
+            "timestamp": int(datetime.now(UTC).timestamp()),
             "content": content,
             "type": msg_type,
             "display_recipient": stream if msg_type == "stream" else sender,

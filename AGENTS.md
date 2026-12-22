@@ -20,7 +20,7 @@ The latest version on [PyPI](https://pypi.org/project/zulipchat-mcp/) is v0.8.3.
 - `uv run ruff check .` — lint; use Black on changed Python files; `uv run mypy src` — type-check.
 
 ## Coding Style & Naming Conventions
-- Python 3.10+, 4‑space indent, Black line length 88, Ruff configured (pycodestyle, pyflakes, isort, bugbear, pyupgrade). Keep imports sorted.
+- Python 3.11+, 4‑space indent, Black line length 88, Ruff configured (pycodestyle, pyflakes, isort, bugbear, pyupgrade). Keep imports sorted.
 - Names: functions/variables `snake_case`, classes `CamelCase`, constants `UPPER_SNAKE_CASE`, modules `lower_snake_case.py`.
 - Register every tool in `src/zulipchat_mcp/tools/__init__.py` through `register_tool`; lead each description with one self-contained sentence.
 - Each tool does one kind of operation (read, write or destroy) so its annotations are exact. Describe and bound every argument (shared types in `tools/params.py`), declare an output schema, page list results with `limit`/`cursor`, and return failures through `core/errors.py` (`tool_error`, `api_error`, `internal_error`). `tests/tools/test_tool_annotations.py` enforces the schema rules.

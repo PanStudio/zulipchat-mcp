@@ -3,7 +3,7 @@
 import hashlib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from threading import Lock
 from typing import Any
 from urllib.parse import quote, urlparse, urlunparse
@@ -321,7 +321,7 @@ class ZulipClientWrapper:
             narrow.append({"operator": "topic", "operand": topic})
 
         # Calculate cutoff time for time-based filtering
-        cutoff_time = datetime.now(timezone.utc) - timedelta(hours=hours_back)
+        cutoff_time = datetime.now(UTC) - timedelta(hours=hours_back)
         result = self.get_messages_raw(
             anchor="newest",
             narrow=narrow,
@@ -821,7 +821,7 @@ class ZulipClientWrapper:
         channel (up to 1000 messages; `truncated` reports more). Explicit
         streams or older servers fetch each channel separately.
         """
-        cutoff = datetime.now(timezone.utc) - timedelta(hours=hours_back)
+        cutoff = datetime.now(UTC) - timedelta(hours=hours_back)
         summary: dict[str, Any] = {
             "total_messages": 0,
             "streams": {},

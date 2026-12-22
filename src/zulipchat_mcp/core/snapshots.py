@@ -12,7 +12,7 @@ import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -146,9 +146,7 @@ class ReadSnapshots:
                 "hit": hit,
                 "age_seconds": round(max(0, time.time() - captured), 3),
                 "max_age_seconds": self.ttl if use_cache else 0,
-                "captured_at_utc": datetime.fromtimestamp(
-                    captured, tz=timezone.utc
-                ).isoformat(),
+                "captured_at_utc": datetime.fromtimestamp(captured, tz=UTC).isoformat(),
                 "snapshot_id": hashlib.sha256(
                     json.dumps(response, sort_keys=True).encode()
                 ).hexdigest(),

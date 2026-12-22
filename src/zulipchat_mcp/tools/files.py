@@ -12,7 +12,7 @@ import os
 import stat
 from base64 import b64decode, b64encode
 from binascii import Error as Base64Error
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import unquote, urlparse, urlunparse
@@ -419,7 +419,7 @@ async def upload_file(
             "file_size": validation["metadata"]["size"],
             "mime_type": mime_type,
             "hash": validation["metadata"]["hash"],
-            "upload_timestamp": datetime.now(timezone.utc).isoformat(),
+            "upload_timestamp": datetime.now(UTC).isoformat(),
         }
 
         if validation["warnings"]:
