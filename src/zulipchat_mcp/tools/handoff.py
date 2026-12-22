@@ -22,6 +22,8 @@ from ..agents.teleport import TeleportError, teleport
 from ..config import get_client
 from ..core.errors import api_error, tool_error
 from ..core.security import local_access_allowed
+from ..utils.redaction import silence_mentions
+from .messaging import sanitize_content
 
 
 def _refuse(error: str, code: str, **recovery: Any) -> dict[str, Any]:
@@ -161,7 +163,8 @@ async def ask_owner(
             get_client().send_message,
             where["type"],
             where["to"],
-            f"**Question `{question_id}`**: {question}",
+            f"**Question `{question_id}`**: "
+            + silence_mentions(sanitize_content(question)),
             where.get("topic"),
         )
         if response.get("result") != "success":

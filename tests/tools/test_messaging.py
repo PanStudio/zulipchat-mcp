@@ -204,6 +204,20 @@ class TestMessagingTools:
         assert args[0][3] == "topic"  # From original message
 
     @pytest.mark.asyncio
+    async def test_cross_post_silences_copied_mentions(self, mock_deps):
+        """A copy never notifies the people the original mentioned."""
+        mock_deps.get_message.return_value = {
+            "result": "success",
+            "message": {
+                "content": "@**all** and @*ops*",
+                "subject": "topic",
+                "display_recipient": "stream",
+            },
+        }
+        await cross_post_message(1, ["stream2"], add_reference=False)
+        assert mock_deps.send_message.call_args[0][2] == "@_**all** and @_*ops*"
+
+    @pytest.mark.asyncio
     async def test_cross_post_message_custom_prefix(self, mock_deps):
         """Test cross post with custom prefix."""
         await cross_post_message(1, ["stream2"], custom_prefix="PREFIX: ")

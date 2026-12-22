@@ -1,4 +1,4 @@
-"""Keep secret values out of text posted to Zulip for an agent.
+"""Keep secrets and live mentions out of text posted to Zulip for an agent.
 
 Exact values the process can see are replaced wherever they appear; a few
 unmistakable formats (private key blocks, common token prefixes, zuliprc key
@@ -42,3 +42,13 @@ def redact(text: str, secrets: list[str]) -> str:
         text = text.replace(secret, "[redacted]")
     text = _ZULIPRC_KEY.sub(r"\1[redacted]", text)
     return _SECRET_SHAPES.sub("[redacted]", text)
+
+
+_MENTION = re.compile(r"@(?=\*)")
+
+
+def silence_mentions(text: str) -> str:
+    """Make every mention silent outside code blocks, so the text pings nobody."""
+    parts = text.split("```")
+    parts[::2] = [_MENTION.sub("@_", part) for part in parts[::2]]
+    return "```".join(parts)

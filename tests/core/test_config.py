@@ -44,16 +44,10 @@ class TestConfigManager:
             assert manager.config.config_file == "/env/path"
             assert manager.config.debug is True
 
-        # Env overrides Args (Current implementation behavior)
+        # Args override env
         manager = ConfigManager(config_file="/arg/path", debug=False)
-        assert manager.config.config_file == "/env/path"
-        # Note: logic in _load_config:
-        # final_config_file = self._get_config_file() or cli_config_file
-        # This means ENV VAR overrides CLI ARG.
-
-        assert (
-            manager.config.debug is False
-        )  # debug logic: get_debug() if cli_debug is None else cli_debug. So CLI overrides Env for debug.
+        assert manager.config.config_file == "/arg/path"
+        assert manager.config.debug is False
 
     def test_find_default_config(self, monkeypatch, tmp_path):
         """Discovery finds the home zuliprc, never one in the working directory."""

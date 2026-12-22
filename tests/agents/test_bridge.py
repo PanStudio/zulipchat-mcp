@@ -474,6 +474,9 @@ async def test_long_turn_shows_one_status_message_edited_in_place(
     ]
     client.client.update_message.return_value = {"result": "success"}
     bridge = build()
+    # Start the agent first, so the status timer measures the turn and not how
+    # fast this machine starts a Python process.
+    await bridge._ensure_agent(bridge._conversation(f"dm:{OWNER}", dm(219, "")))
     await bridge.route(dm(220, "sleepy job"))
     posts = await posted(client, 2)
     status, answer = posts[0][2], posts[1][2]
@@ -485,6 +488,46 @@ async def test_long_turn_shows_one_status_message_edited_in_place(
     edits = [call.args[0] for call in client.client.update_message.call_args_list]
     assert all(edit["message_id"] == 500 for edit in edits)
     assert edits[-1]["content"].startswith("Finished in")
+
+
+@pytest.mark.asyncio
+async def test_status_posted_as_the_turn_ends_is_still_marked_finished(
+    make_bridge, monkeypatch
+):
+    monkeypatch.setattr(bridge_module, "PROGRESS_DELAY_SECONDS", 0.0)
+    build, client = make_bridge
+
+    def send(kind, to, content, topic_name):
+        if content.startswith("⏳"):
+            time.sleep(0.5)  # Zulip answers only after the agent is done
+            return {"result": "success", "id": 500}
+        return {"result": "success", "id": 501}
+
+    client.send_message.side_effect = send
+    client.client.update_message.return_value = {"result": "success"}
+    bridge = build()
+    await bridge.route(dm(230, "hello"))
+    await drained(bridge)
+    (edit,) = [call.args[0] for call in client.client.update_message.call_args_list]
+    assert edit["message_id"] == 500 and edit["content"].startswith("Finished in")
+
+
+@pytest.mark.asyncio
+async def test_rate_limited_answer_is_sent_again(make_bridge, monkeypatch):
+    waits = []
+    sleep = asyncio.sleep
+
+    async def record(seconds):
+        waits.append(seconds)
+        await sleep(0)
+
+    build, client = make_bridge
+    bridge = build()
+    limited = {"result": "error", "code": "RATE_LIMIT_HIT", "retry-after": 7}
+    client.send_message.side_effect = [limited, {"result": "success", "id": 5}]
+    monkeypatch.setattr(bridge_module.asyncio, "sleep", record)
+    assert await bridge._post({"type": "private", "to": [OWNER]}, "answer") == 5
+    assert waits == [7]
 
 
 @pytest.mark.asyncio

@@ -24,7 +24,7 @@ from ..core.client import OUTBOUND_CLIENT_NAME, ZulipClientWrapper
 from ..core.process_lease import ProcessLease
 from ..services.bot_mentions import ALL_SCOPE, BotMentionInbox
 from ..utils.logging import get_logger
-from ..utils.redaction import redact, secret_values
+from ..utils.redaction import redact, secret_values, silence_mentions
 from .acp import WORKER_ASK_META, AcpAgent, AcpError
 from .config import AgentConfig
 from .provision import ProvisionError, bot_owner_id
@@ -33,6 +33,7 @@ from .store import BridgeStore
 logger = get_logger(__name__)
 
 ZULIP_MESSAGE_LIMIT = 9500
+POST_ATTEMPTS = 5  # sends of one message while Zulip reports a rate limit
 MAX_ANSWER_PARTS = 5  # one answer never floods a conversation
 PERMISSION_TARGET_LIMIT = 6000  # the approver must see what they approve
 OWNER_CHECK_SECONDS = 300
@@ -120,16 +121,6 @@ def _fenced(text: str, limit: int = PERMISSION_TARGET_LIMIT) -> str:
             "Answer `no` unless you know the rest."
         )
     return block
-
-
-_MENTION = re.compile(r"@(?=\*)")
-
-
-def silence_mentions(text: str) -> str:
-    """Make every mention silent outside code blocks, so agent text pings nobody."""
-    parts = text.split("```")
-    parts[::2] = [_MENTION.sub("@_", part) for part in parts[::2]]
-    return "```".join(parts)
 
 
 def known_secrets(config: AgentConfig) -> list[str]:
@@ -242,6 +233,15 @@ class Progress:
     calls: dict[str, dict[str, Any]] = field(default_factory=dict)
     plan: list[dict[str, Any]] = field(default_factory=list)
     message_id: int | None = None
+    ended: asyncio.Event = field(default_factory=asyncio.Event)
+
+    async def ended_within(self, seconds: float) -> bool:
+        """Wait up to seconds; True as soon as the turn has ended."""
+        try:
+            await asyncio.wait_for(self.ended.wait(), seconds)
+        except asyncio.TimeoutError:
+            return False
+        return True
 
     def update(self, update: dict[str, Any]) -> None:
         kind = update.get("sessionUpdate")
@@ -728,7 +728,8 @@ class AgentBridge:
             return
         finally:
             typing.cancel()
-            status.cancel()
+            progress.ended.set()
+            await asyncio.gather(status, return_exceptions=True)
             await self._typing_stop(conversation.destination)
             if progress.message_id is not None:
                 await self._edit(progress.message_id, progress.render(done=True))
@@ -991,15 +992,24 @@ class AgentBridge:
         """Everything posted for an agent: no live mentions, no known secrets."""
         return silence_mentions(redact(content, self.secrets))
 
-    async def _post(self, where: dict[str, Any], content: str) -> int | None:
+    async def _post(
+        self, where: dict[str, Any], content: str, attempts: int = POST_ATTEMPTS
+    ) -> int | None:
         content = self._outbound(content)
-        response = await asyncio.to_thread(
-            self.client.send_message,
-            where["type"],
-            where["to"],
-            content,
-            where.get("topic"),
-        )
+        for left in reversed(range(attempts)):
+            response = await asyncio.to_thread(
+                self.client.send_message,
+                where["type"],
+                where["to"],
+                content,
+                where.get("topic"),
+            )
+            if response.get("code") != "RATE_LIMIT_HIT" or not left:
+                break
+            # Zulip refused the send before storing it, so repeating it cannot
+            # post twice; dropping it would lose the agent's answer.
+            wait = float(response.get("retry-after") or 0)
+            await asyncio.sleep(min(max(wait, 1.0), 60.0))
         if response.get("result") != "success":
             logger.warning("post failed: %s", response.get("msg"))
             return None
@@ -1016,18 +1026,26 @@ class AgentBridge:
         return response.get("result") == "success"
 
     async def _progress(self, where: dict[str, Any], progress: Progress) -> None:
-        """Keep one status message current; never more than one per edit window."""
-        await asyncio.sleep(PROGRESS_DELAY_SECONDS)
-        progress.message_id = await self._post(where, progress.render())
+        """Keep one status message current; never more than one per edit window.
+
+        It stops between requests, never inside one: a request abandoned halfway
+        still reaches Zulip and would leave a message that says "Working".
+        """
+        if await progress.ended_within(PROGRESS_DELAY_SECONDS):
+            return
+        progress.message_id = await self._post(where, progress.render(), attempts=1)
         fresh = True
         while progress.message_id is not None:
-            await asyncio.sleep(PROGRESS_EVERY_SECONDS)
+            if await progress.ended_within(PROGRESS_EVERY_SECONDS):
+                return
             if await self._edit(progress.message_id, progress.render()):
                 fresh = False
             elif fresh:
                 return  # the realm does not let this bot edit; one status is enough
             else:  # past the realm's edit time limit: continue in a new message
-                progress.message_id = await self._post(where, progress.render())
+                progress.message_id = await self._post(
+                    where, progress.render(), attempts=1
+                )
                 fresh = True
 
     async def _post_to(self, message: dict[str, Any], content: str) -> None:
