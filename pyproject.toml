@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zulipchat-mcp"
-version = "0.8.3"
+version = "0.9.0"
 description = "MCP server for Zulip: read, search and send messages from Claude Code, Codex, Copilot and other clients, with read-only and public-only modes."
 authors = [
     {name = "Anthony Kougkas"},

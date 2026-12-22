@@ -4,7 +4,7 @@
       "type": "stdio",
       "command": "uvx",
       "args": [
-        "zulipchat-mcp@0.8.3",
+        "zulipchat-mcp@0.9.0",
         "--zulip-config-file",
         "~/.zuliprc"
       ],
