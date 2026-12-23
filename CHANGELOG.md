@@ -7,8 +7,29 @@ All notable changes to ZulipChat MCP are documented in this file.
 The server is safer by default and has two new tools: one for unread messages and
 one for pasted Zulip links.
 
-### Upgrading from 0.8.3
-- Python 3.11 or later is required.
+### Upgrading from 0.8.3 or earlier
+The PyPI name is still `zulipchat-mcp`. Use the line that matches how you
+installed it:
+
+```bash
+uvx zulipchat-mcp@latest --version                  # uvx
+uv tool upgrade --python 3.12 zulipchat-mcp         # uv tool
+pip install --upgrade zulipchat-mcp                 # pip, on Python 3.11 or later
+```
+
+- Python 3.11 or later is required. On Python 3.10, `uv tool upgrade` without
+  `--python` and `pip` stay on 0.8.3.
+- If uv says the tool is pinned, run
+  `uv tool install --force --python 3.12 zulipchat-mcp@latest`.
+- The setup wizard and `zulipchat-mcp-integrate` write a fixed version, such as
+  `zulipchat-mcp@0.8.3`, into your client's configuration. Change it to
+  `zulipchat-mcp@0.9.0`, or run them again.
+- If you run the agent bridge as a service, run `zulipchat-mcp-agents service
+  install` after upgrading. On macOS this also replaces a service registered under
+  an older name. That was tested with a simulated `launchctl`, not on a real Mac.
+
+What behaves differently:
+
 - Results are one text block. If a program of yours read `structuredContent`, parse
   the text instead.
 - Failed calls have one shape (see below); the top-level `error` string and
@@ -60,6 +81,8 @@ one for pasted Zulip links.
 - A send whose reply is lost is repeated once where Zulip can recognize the repeat
   (feature level 529).
 - Long lists are paged, and long messages are cut with `content_truncated`.
+- The macOS service label is `io.github.panmorphic.zulipchat-mcp-agents`. `service
+  status` and `service uninstall` also recognize the two older labels.
 - The setup wizard and `zulipchat-mcp-integrate` share one renderer, and the wizard
   can write the files of more clients.
 - FastMCP 4.2.11 and current versions of all other dependencies.
@@ -84,7 +107,7 @@ one for pasted Zulip links.
 ## [0.8.3] - 2026-11-26
 
 ### Changed
-- **Breaking on macOS: the bridge's launchd label is now `io.github.panstudio.zulipchat-mcp-agents`** (was `io.github.akougkas.zulipchat-mcp-agents`). Before upgrading, run `zulipchat-mcp-agents service uninstall` with the old version, then `service install` with the new one. The new version does not find or remove the old plist. Linux systemd units are unaffected.
+- **Breaking on macOS: the bridge's launchd label is now `io.github.panstudio.zulipchat-mcp-agents`** (was `io.github.akougkas.zulipchat-mcp-agents`; 0.9.0 replaces both). Before upgrading, run `zulipchat-mcp-agents service uninstall` with the old version, then `service install` with the new one. The new version does not find or remove the old plist. Linux systemd units are unaffected.
 - The repository moved to an organization account, and the MCP registry name changed with it. Security reports go through GitHub private vulnerability reporting.
 
 ## [0.8.2] - 2026-11-25

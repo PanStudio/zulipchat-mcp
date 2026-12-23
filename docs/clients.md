@@ -23,6 +23,14 @@ codex mcp add zulipchat -- uvx zulipchat-mcp --public-only
 copilot mcp add zulipchat -- uvx zulipchat-mcp --public-only
 ```
 
+## Upgrading
+
+`uvx zulipchat-mcp@latest --version`, `uv tool upgrade --python 3.12
+zulipchat-mcp` or `pip install --upgrade zulipchat-mcp`, depending on how you
+installed it. If your client's configuration names a version, such as
+`zulipchat-mcp@0.8.3`, change it there too. The
+[changelog](../CHANGELOG.md) says what changed.
+
 ## Configuration files
 
 | Client | File | Shape |
