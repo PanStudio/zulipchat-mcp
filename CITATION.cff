@@ -8,14 +8,14 @@ authors:
   - family-names: Kougkas
     given-names: Anthony
     orcid: "https://orcid.org/0000-0003-3943-663X"
-    affiliation: PanStudio
-  - name: PanStudio
+    affiliation: Panmorphic
+  - name: Panmorphic
     website: "https://github.com/panmorphic"
 contact:
   - family-names: Kougkas
     given-names: Anthony
     orcid: "https://orcid.org/0000-0003-3943-663X"
-    affiliation: PanStudio
+    affiliation: Panmorphic
 repository-code: "https://github.com/panmorphic/zulipchat-mcp"
 url: "https://pypi.org/project/zulipchat-mcp/"
 license: MIT

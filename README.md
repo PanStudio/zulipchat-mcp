@@ -128,7 +128,7 @@ and [security policy](https://github.com/panmorphic/zulipchat-mcp/blob/main/SECU
 - [Issues](https://github.com/panmorphic/zulipchat-mcp/issues) and [discussions](https://github.com/panmorphic/zulipchat-mcp/discussions)
 - [Contributing](https://github.com/panmorphic/zulipchat-mcp/blob/main/CONTRIBUTING.md) and [changelog](https://github.com/panmorphic/zulipchat-mcp/blob/main/CHANGELOG.md)
 
-MIT license. A [PanStudio](https://github.com/panmorphic) project, not affiliated
+MIT license. A [Panmorphic](https://github.com/panmorphic) project, not affiliated
 with Kandra Labs, which develops Zulip.
 
 <!-- mcp-name: io.github.panmorphic/zulipchat-mcp -->

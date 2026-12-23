@@ -2,7 +2,7 @@
   "name": "zulipchat-mcp",
   "description": "The ZulipChat MCP plugin",
   "owner": {
-    "name": "PanStudio"
+    "name": "Panmorphic"
   },
   "plugins": [
     {
