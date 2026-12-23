@@ -251,7 +251,7 @@ def main() -> None:
     mcp = FastMCP(
         "ZulipChat MCP",
         version=__version__,
-        website_url="https://github.com/PanStudio/zulipchat-mcp",
+        website_url="https://github.com/panmorphic/zulipchat-mcp",
         icons=[SERVER_ICON],
         instructions=(
             "ask_owner asks the owner of this Zulip conversation a question."

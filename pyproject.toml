@@ -86,11 +86,11 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/PanStudio/zulipchat-mcp"
-Documentation = "https://github.com/PanStudio/zulipchat-mcp/tree/main/docs"
-Repository = "https://github.com/PanStudio/zulipchat-mcp.git"
-Issues = "https://github.com/PanStudio/zulipchat-mcp/issues"
-Changelog = "https://github.com/PanStudio/zulipchat-mcp/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/panmorphic/zulipchat-mcp"
+Documentation = "https://github.com/panmorphic/zulipchat-mcp/tree/main/docs"
+Repository = "https://github.com/panmorphic/zulipchat-mcp.git"
+Issues = "https://github.com/panmorphic/zulipchat-mcp/issues"
+Changelog = "https://github.com/panmorphic/zulipchat-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 zulipchat-mcp = "zulipchat_mcp.server:main"

@@ -51,7 +51,7 @@ gh release create vX.Y.Z --title "vX.Y.Z" --notes-file NOTES --latest
 
 Publishing the GitHub release starts `publish.yml`, which uploads to PyPI and then
 updates the MCP Registry. Both use GitHub's identity token; there are no stored
-keys. PyPI needs a trusted publisher for repository `PanStudio/zulipchat-mcp`,
+keys. PyPI needs a trusted publisher for repository `panmorphic/zulipchat-mcp`,
 workflow `publish.yml`, environment `pypi`.
 
 The plugin marketplaces read `main`, and the plugins pin the new version, so
@@ -62,7 +62,7 @@ after merging.
 
 ```bash
 uvx --refresh-package zulipchat-mcp zulipchat-mcp --version
-curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.PanStudio/zulipchat-mcp"
+curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.panmorphic/zulipchat-mcp"
 ```
 
 Then comment on the issues the release fixes.

@@ -6,8 +6,8 @@
   "author": {
     "name": "Anthony Kougkas"
   },
-  "homepage": "https://github.com/PanStudio/zulipchat-mcp",
-  "repository": "https://github.com/PanStudio/zulipchat-mcp",
+  "homepage": "https://github.com/panmorphic/zulipchat-mcp",
+  "repository": "https://github.com/panmorphic/zulipchat-mcp",
   "license": "MIT",
   "keywords": [
     "zulip",

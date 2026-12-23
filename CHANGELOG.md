@@ -2,7 +2,7 @@
 
 All notable changes to ZulipChat MCP are documented in this file.
 
-## [0.9.0] - 2026-12-22
+## [0.9.0] - 2026-12-23
 
 The server is safer by default and has two new tools: one for unread messages and
 one for pasted Zulip links.
@@ -21,6 +21,9 @@ one for pasted Zulip links.
 - `upload_file` and `download_file` stay inside the file root, by default the
   directory the server starts in.
 - `--zulip-config-file` now wins over `ZULIP_CONFIG_FILE`.
+- The project is now at https://github.com/panmorphic/zulipchat-mcp, and its MCP
+  Registry name is `io.github.panmorphic/zulipchat-mcp`. Update any Git URL that
+  names the old organization.
 
 ### Added
 - `catch_up` groups unread messages by conversation, direct messages and mentions
@@ -81,7 +84,7 @@ one for pasted Zulip links.
 
 ### Changed
 - **Breaking on macOS: the bridge's launchd label is now `io.github.panstudio.zulipchat-mcp-agents`** (was `io.github.akougkas.zulipchat-mcp-agents`). Before upgrading, run `zulipchat-mcp-agents service uninstall` with the old version, then `service install` with the new one. The new version does not find or remove the old plist. Linux systemd units are unaffected.
-- The repository moved to https://github.com/PanStudio/zulipchat-mcp and the MCP registry name is now `io.github.PanStudio/zulipchat-mcp`. Security reports go through GitHub private vulnerability reporting.
+- The repository moved to the PanStudio organization, and the MCP registry name changed with it. Security reports go through GitHub private vulnerability reporting.
 
 ## [0.8.2] - 2026-11-25
 

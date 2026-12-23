@@ -1,10 +1,9 @@
 # ZulipChat MCP
 
 [![PyPI](https://img.shields.io/pypi/v/zulipchat-mcp)](https://pypi.org/project/zulipchat-mcp/)
-[![CI](https://github.com/PanStudio/zulipchat-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/PanStudio/zulipchat-mcp/actions/workflows/ci.yml)
+[![CI](https://github.com/panmorphic/zulipchat-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/panmorphic/zulipchat-mcp/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/pypi/pyversions/zulipchat-mcp)](https://pypi.org/project/zulipchat-mcp/)
-[![License](https://img.shields.io/github/license/PanStudio/zulipchat-mcp)](https://github.com/PanStudio/zulipchat-mcp/blob/main/LICENSE)
-[![Glama](https://glama.ai/mcp/servers/PanStudio/zulipchat-mcp/badges/score.svg)](https://glama.ai/mcp/servers/PanStudio/zulipchat-mcp)
+[![License](https://img.shields.io/github/license/panmorphic/zulipchat-mcp)](https://github.com/panmorphic/zulipchat-mcp/blob/main/LICENSE)
 
 An [MCP](https://modelcontextprotocol.io) server that lets Claude Code, Codex,
 Copilot, Cursor and other MCP clients read, search and send messages in
@@ -28,21 +27,21 @@ save it as `~/.zuliprc`.
 **Claude Code**
 
 ```bash
-claude plugin marketplace add PanStudio/zulipchat-mcp
+claude plugin marketplace add panmorphic/zulipchat-mcp
 claude plugin install zulipchat@zulipchat-mcp
 ```
 
 **Codex**
 
 ```bash
-codex plugin marketplace add PanStudio/zulipchat-mcp
+codex plugin marketplace add panmorphic/zulipchat-mcp
 codex plugin add zulipchat@zulipchat-mcp
 ```
 
 **Copilot CLI**
 
 ```bash
-copilot plugin marketplace add PanStudio/zulipchat-mcp
+copilot plugin marketplace add panmorphic/zulipchat-mcp
 copilot plugin install zulipchat@zulipchat-mcp
 ```
 
@@ -66,7 +65,7 @@ Cursor, VS Code, Gemini CLI, Windsurf, OpenCode and others:
 uvx --from zulipchat-mcp zulipchat-mcp-setup
 ```
 
-[Client setup](https://github.com/PanStudio/zulipchat-mcp/blob/main/docs/clients.md)
+[Client setup](https://github.com/panmorphic/zulipchat-mcp/blob/main/docs/clients.md)
 covers each client, several organizations and a second bot identity.
 
 ## Decide what it may do
@@ -92,9 +91,9 @@ Whatever the flags:
 - Every change is recorded in a log on your machine: when, what kind and where,
   without the message text.
 
-The [tool list](https://github.com/PanStudio/zulipchat-mcp/blob/main/docs/tools.md)
+The [tool list](https://github.com/panmorphic/zulipchat-mcp/blob/main/docs/tools.md)
 says what each tool reads, writes or deletes, and
-[Configuration](https://github.com/PanStudio/zulipchat-mcp/blob/main/docs/configuration.md)
+[Configuration](https://github.com/panmorphic/zulipchat-mcp/blob/main/docs/configuration.md)
 lists every flag, including serving over HTTP.
 
 ## Talk to your coding agent from Zulip
@@ -113,23 +112,23 @@ It works with agents that speak the
 [Agent Client Protocol](https://agentclientprotocol.com), such as Claude Code,
 Codex, OpenCode, Goose, Gemini CLI and PanCode. Whoever controls your Zulip
 account can then run that agent, so read
-[Agent bots](https://github.com/PanStudio/zulipchat-mcp/blob/main/docs/integrations/agent-bots.md)
+[Agent bots](https://github.com/panmorphic/zulipchat-mcp/blob/main/docs/integrations/agent-bots.md)
 first.
 
 ## Privacy
 
 No telemetry. The server sends requests to your Zulip server and returns the
 results to your MCP client, which passes them to the model you use. See the
-[privacy policy](https://github.com/PanStudio/zulipchat-mcp/blob/main/PRIVACY.md)
-and [security policy](https://github.com/PanStudio/zulipchat-mcp/blob/main/SECURITY.md).
+[privacy policy](https://github.com/panmorphic/zulipchat-mcp/blob/main/PRIVACY.md)
+and [security policy](https://github.com/panmorphic/zulipchat-mcp/blob/main/SECURITY.md).
 
 ## Help and contributing
 
-- [Troubleshooting](https://github.com/PanStudio/zulipchat-mcp/blob/main/docs/TROUBLESHOOTING.md)
-- [Issues](https://github.com/PanStudio/zulipchat-mcp/issues) and [discussions](https://github.com/PanStudio/zulipchat-mcp/discussions)
-- [Contributing](https://github.com/PanStudio/zulipchat-mcp/blob/main/CONTRIBUTING.md) and [changelog](https://github.com/PanStudio/zulipchat-mcp/blob/main/CHANGELOG.md)
+- [Troubleshooting](https://github.com/panmorphic/zulipchat-mcp/blob/main/docs/TROUBLESHOOTING.md)
+- [Issues](https://github.com/panmorphic/zulipchat-mcp/issues) and [discussions](https://github.com/panmorphic/zulipchat-mcp/discussions)
+- [Contributing](https://github.com/panmorphic/zulipchat-mcp/blob/main/CONTRIBUTING.md) and [changelog](https://github.com/panmorphic/zulipchat-mcp/blob/main/CHANGELOG.md)
 
-MIT license. A [PanStudio](https://github.com/PanStudio) project, not affiliated
+MIT license. A [PanStudio](https://github.com/panmorphic) project, not affiliated
 with Kandra Labs, which develops Zulip.
 
-<!-- mcp-name: io.github.PanStudio/zulipchat-mcp -->
+<!-- mcp-name: io.github.panmorphic/zulipchat-mcp -->

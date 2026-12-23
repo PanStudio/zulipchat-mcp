@@ -48,7 +48,7 @@ The Server uses no analytics, advertising or data collection service.
 ## Open Source
 
 This Server is fully open source under the MIT License. You can audit the complete source code at:
-https://github.com/PanStudio/zulipchat-mcp
+https://github.com/panmorphic/zulipchat-mcp
 
 ## Children's Privacy
 
@@ -61,5 +61,5 @@ We may update this policy as the Server evolves. Changes will be documented in t
 ## Contact
 
 For privacy concerns or questions:
-- GitHub Issues: https://github.com/PanStudio/zulipchat-mcp/issues
-- Private security reports: https://github.com/PanStudio/zulipchat-mcp/security/advisories/new
+- GitHub Issues: https://github.com/panmorphic/zulipchat-mcp/issues
+- Private security reports: https://github.com/panmorphic/zulipchat-mcp/security/advisories/new

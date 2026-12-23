@@ -3,7 +3,7 @@
 Thanks for helping. Bug reports with exact steps are as useful as code.
 
 ```bash
-git clone https://github.com/PanStudio/zulipchat-mcp.git
+git clone https://github.com/panmorphic/zulipchat-mcp.git
 cd zulipchat-mcp
 uv sync
 uv run pytest -q
@@ -24,5 +24,5 @@ Before you open a pull request:
 
 [AGENTS.md](AGENTS.md) has the design rules and
 [docs/architecture.md](docs/architecture.md) the structure. Ask in
-[discussions](https://github.com/PanStudio/zulipchat-mcp/discussions) before a
+[discussions](https://github.com/panmorphic/zulipchat-mcp/discussions) before a
 large change.

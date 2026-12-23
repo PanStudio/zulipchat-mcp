@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.PanStudio/zulipchat-mcp",
+  "name": "io.github.panmorphic/zulipchat-mcp",
   "title": "ZulipChat MCP",
   "icons": [
     {
-      "src": "https://raw.githubusercontent.com/PanStudio/zulipchat-mcp/main/docs/assets/zulipchat-mcp-icon.svg",
+      "src": "https://raw.githubusercontent.com/panmorphic/zulipchat-mcp/main/docs/assets/zulipchat-mcp-icon.svg",
       "mimeType": "image/svg+xml",
       "sizes": [
         "any"
@@ -13,7 +13,7 @@
   ],
   "description": "Read, search and send Zulip messages, and catch up on unread, with read-only and public-only modes.",
   "repository": {
-    "url": "https://github.com/PanStudio/zulipchat-mcp",
+    "url": "https://github.com/panmorphic/zulipchat-mcp",
     "source": "github"
   },
   "version": "0.9.0",
@@ -71,5 +71,5 @@
       ]
     }
   ],
-  "websiteUrl": "https://github.com/PanStudio/zulipchat-mcp#readme"
+  "websiteUrl": "https://github.com/panmorphic/zulipchat-mcp#readme"
 }

@@ -37,6 +37,6 @@ the IDs in `allow`, and in a channel the message must mention the bot.
 **An agent bot uses the wrong model.** A conversation keeps the model it started
 with. Send `/new`.
 
-If none of this helps, open an [issue](https://github.com/PanStudio/zulipchat-mcp/issues)
+If none of this helps, open an [issue](https://github.com/panmorphic/zulipchat-mcp/issues)
 with the output of `uvx zulipchat-mcp --version`, your client and its version, the
 configuration without the key, and the full error.
