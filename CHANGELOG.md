@@ -2,40 +2,113 @@
 
 All notable changes to ZulipChat MCP are documented in this file.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-23
 
-### Changed
-- **Breaking: one error shape.** Every failed tool result is `{"status": "error", "error": {"code", "message", "retryable", "retry_after_seconds"?, "recovery"?: {"hint", "tool"?}}}`; a `partial` result carries the same `error` object. The old top-level `error` string, `error_code`, `suggestion(s)` and `retryable` keys are gone. Arguments that break a tool's schema return `INVALID_ARGUMENT` with a hint instead of a framework error, missing channels and users are `NOT_FOUND`/`USER_NOT_FOUND` with the lookup tool to call, and `resolve_user` with no match is now an error.
-- **Breaking: mixed tools are split so each one only reads, writes or destroys**, and its MCP annotations say which:
-  - `manage_files` becomes `get_files` (read), `download_file`, `share_file` and `delete_file` (destructive, still `--unsafe`). The unimplemented `get`, `get_permissions` and `generate_thumbnail` operations are gone.
-  - `manage_scheduled_message` becomes `create_scheduled_message`, `update_scheduled_message` and `delete_scheduled_message`.
-  - `manage_reminders` becomes `get_reminders` (read), `create_reminder` and `delete_reminder`.
-  - `manage_message_flags(scope="all")` becomes `mark_all_messages(flag, action)`; `manage_message_flags` keeps `narrow`, `stream` and `topic`.
-  - Destructive: `edit_message`, `edit_draft`, `delete_draft`, `update_scheduled_message`, `delete_scheduled_message`, `delete_reminder`, `delete_file`, `resolve_topic`, `mark_all_messages`. Extended mode now has 53 tools; the read-only profile has 23.
-- **Breaking: local file paths are contained.** `upload_file(file_path)` and `download_file(download_path)` must resolve, symlinks followed, inside the file root: `--file-root DIR`, else `ZULIPCHAT_FILE_ROOT`, else the server's working directory. Anything else is `PATH_OUTSIDE_ROOT` before a file is opened or a request made. `download_file` never overwrites (`ALREADY_EXISTS`).
-- **Bounded results.** `get_users` and `get_presence` return pages of `limit` (default 200, at most 1000) with `next_cursor`; `get_files` pages at 50 (at most 500). `get_message` cuts content at `max_chars` (20000) and reports `content_truncated`. `get_events` returns at most `max_events` (100) with `more_events`; `listen_events` stops at `max_events` (500). `register_events` returns Zulip's initial state only with `include_realm_state=True` (it was always empty before) and truncates oversized state. Event queues live at most 600 seconds, `cross_post_message` takes at most 20 channels, `get_daily_summary` at most 50, and narrows at most 20 terms. Content over 50,000 characters is refused instead of silently cut.
-- Every argument of every tool has a description and a bound (string length, list size or numeric range), and every tool declares an output schema; a contract test enforces both.
-- Message text written by other people is fenced as external content in each result's text block; structured content is unchanged.
-- `server_info` reports the package version. The server advertises its icon. `server.json` no longer lists a localhost `remotes` entry, and core mode is described as 13 tools.
-- The checked-in templates under `integrations/` no longer carry copies of the `zulipchat` Agent Skill; `zulipchat-mcp-integrate export` still writes it, and `pancode/`, the repository's Agent Plugin, is the one checked-in copy outside the package. The `integrations/cursor`, `windsurf`, `gemini-cli` and `antigravity` templates are folded into `integrations/generic/mcpServers.fragment.json`, which they duplicated.
+The server is safer by default and has two new tools: one for unread messages and
+one for pasted Zulip links.
 
-- **Breaking: a named config file wins over the environment.** `--zulip-config-file` and `--zulip-bot-config-file` now take precedence over `ZULIP_CONFIG_FILE` and `ZULIP_BOT_CONFIG_FILE`; it was the other way round. A host that set `ZULIP_CONFIG_FILE`, as the setup wizard's Claude Code command does, made `teleport_chat` open the owner's account instead of the agent bot's, so the handoff failed.
+### Upgrading from 0.8.3 or earlier
+The PyPI name is still `zulipchat-mcp`. Use the line that matches how you
+installed it:
 
-### Fixed
-- `cross_post_message` silences the mentions it copies (`@**Name**` becomes `@_**Name**`), so sharing a message with `@**all**` into 20 channels no longer notifies all of them.
-- `ask_owner` silences mentions and redacts secrets in the question, as everything else the bridge posts already did.
-- The bridge sends an answer or question again when Zulip refuses it with a rate limit, instead of dropping it.
-- A status message posted just as a turn ends is marked finished instead of saying "Working" forever.
-- The publish workflow no longer looks for a literal version in `tools/system.py`, which would have failed the next release. `release_preflight.py` checks every version.
+```bash
+uvx zulipchat-mcp@latest --version                  # uvx
+uv tool upgrade --python 3.12 zulipchat-mcp         # uv tool
+pip install --upgrade zulipchat-mcp                 # pip, on Python 3.11 or later
+```
+
+- Python 3.11 or later is required. On Python 3.10, `uv tool upgrade` without
+  `--python` and `pip` stay on 0.8.3.
+- If uv says the tool is pinned, run
+  `uv tool install --force --python 3.12 zulipchat-mcp@latest`.
+- The setup wizard and `zulipchat-mcp-integrate` write a fixed version, such as
+  `zulipchat-mcp@0.8.3`, into your client's configuration. Change it to
+  `zulipchat-mcp@0.9.0`, or run them again.
+- If you run the agent bridge as a service, run `zulipchat-mcp-agents service
+  install` after upgrading. On macOS this also replaces a service registered under
+  an older name. That was tested with a simulated `launchctl`, not on a real Mac.
+
+What behaves differently:
+
+- Results are one text block. If a program of yours read `structuredContent`, parse
+  the text instead.
+- Failed calls have one shape (see below); the top-level `error` string and
+  `error_code` are gone.
+- `manage_files`, `manage_scheduled_message` and `manage_reminders` are split into
+  one tool per action, and `update_message_flags_for_narrow` is gone in favor of
+  `manage_message_flags`.
+- Messages with `@**all**`, `@**channel**` or `@**topic**` are refused unless the
+  server runs with `--allow-mass-mentions`.
+- `upload_file` and `download_file` stay inside the file root, by default the
+  directory the server starts in.
+- `--zulip-config-file` now wins over `ZULIP_CONFIG_FILE`.
+- The maker is now called Panmorphic. The project is at
+  https://github.com/panmorphic/zulipchat-mcp, and its MCP
+  Registry name is `io.github.panmorphic/zulipchat-mcp`. Update any Git URL that
+  names the old organization.
 
 ### Added
-- PanCode exports declare `toolPathArguments` (`upload_file.file_path` read, `download_file.download_path` write), so PanCode checks those paths against its own read scope and write roots before a call reaches the server.
+- `catch_up` groups unread messages by conversation, direct messages and mentions
+  first, in one request.
+- `open_link` reads the messages behind a pasted Zulip link and follows a message
+  whose topic was moved or renamed.
+- Text written by other people is marked as external content in every result.
+- `--public-only` keeps direct messages, private channels, drafts and files away
+  from the agent.
+- A local log of every change made in Zulip, without message text. `server_info`
+  prints its path.
+- Plugins for Claude Code, Codex and Copilot CLI, installed from this repository.
+- `delete_reminder`, `mark_all_messages`, `get_files`, `download_file`,
+  `share_file` and `delete_file` as separate tools, so annotations say exactly
+  which tools read, write or destroy.
+- `--file-root`. A path that leaves it, also through a symlink, is
+  `PATH_OUTSIDE_ROOT`, and downloads never overwrite.
+- PanCode exports declare which arguments are local paths (`toolPathArguments`).
+- Releases update the MCP Registry.
+
+### Changed
+- **Breaking: text-only results.** Tools no longer return structured content or
+  declare output schemas. Some clients, Claude Code among them, show the model only
+  the structured copy, which cannot carry the markers around text by other people.
+- Every tool argument is described and has a limit. The core tool list grew from
+  about 11,000 to 21,000 characters as a result.
+- **Breaking: one error shape.** `{"status": "error", "error": {"code", "message",
+  "retryable", "retry_after_seconds"?, "recovery"?}}`. Arguments that break a schema
+  return `INVALID_ARGUMENT`.
+- The rate limiter follows the count Zulip reports instead of spacing every request
+  by half a second. Several calls at once no longer fail with "admission deadline
+  reached".
+- A send whose reply is lost is repeated once where Zulip can recognize the repeat
+  (feature level 529).
+- Long lists are paged, and long messages are cut with `content_truncated`.
+- The macOS service label is `io.github.panmorphic.zulipchat-mcp-agents`. `service
+  status` and `service uninstall` also recognize the two older labels.
+- The setup wizard and `zulipchat-mcp-integrate` share one renderer, and the wizard
+  can write the files of more clients.
+- FastMCP 4.2.11 and current versions of all other dependencies.
+- Shorter documentation, with a generated [tool list](docs/tools.md). The
+  `integrations/` templates are replaced by `zulipchat-mcp-integrate print`.
+
+### Fixed
+- `cross_post_message` and `ask_owner` no longer notify the people mentioned in the
+  text they copy, and `ask_owner` redacts secrets.
+- Mentions inside code blocks are silenced too; Zulip can notify from there.
+- Marking messages read, reacting or resolving a topic no longer leaves an old copy
+  in the 15-second read cache.
+- `teleport_chat` opened the owner's account instead of the bot's when
+  `ZULIP_CONFIG_FILE` was set.
+- The bridge sends an answer again after a rate limit instead of dropping it.
+- A bridge status message posted as a turn ends no longer says "Working" forever.
+- The wizard's Claude Desktop configuration lacked its `mcpServers` key.
+
+### Removed
+- The `MCP_PORT` setting, and the unused `chunk_size` and `user_client` parameters.
 
 ## [0.8.3] - 2026-11-26
 
 ### Changed
-- **Breaking on macOS: the bridge's launchd label is now `io.github.panstudio.zulipchat-mcp-agents`** (was `io.github.akougkas.zulipchat-mcp-agents`). Before upgrading, run `zulipchat-mcp-agents service uninstall` with the old version, then `service install` with the new one. The new version does not find or remove the old plist. Linux systemd units are unaffected.
-- The repository moved to https://github.com/PanStudio/zulipchat-mcp and the MCP registry name is now `io.github.PanStudio/zulipchat-mcp`. Security reports go through GitHub private vulnerability reporting.
+- **Breaking on macOS: the bridge's launchd label is now `io.github.panstudio.zulipchat-mcp-agents`** (was `io.github.akougkas.zulipchat-mcp-agents`; 0.9.0 replaces both). Before upgrading, run `zulipchat-mcp-agents service uninstall` with the old version, then `service install` with the new one. The new version does not find or remove the old plist. Linux systemd units are unaffected.
+- The repository moved to an organization account, and the MCP registry name changed with it. Security reports go through GitHub private vulnerability reporting.
 
 ## [0.8.2] - 2026-11-25
 

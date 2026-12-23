@@ -12,7 +12,7 @@ import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -39,8 +39,6 @@ class ReadSnapshots:
         self._flights = [threading.Lock() for _ in range(16)]
         self._state_lock = threading.Lock()
         self._generation = 0
-        self.hits = 0
-        self.misses = 0
         self.path: Path | None = None
         if _root is not None:
             _root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -111,10 +109,8 @@ class ReadSnapshots:
             hit = saved is not None
             if hit:
                 assert saved is not None
-                self.hits += 1
                 response, captured = saved
             else:
-                self.misses += 1
                 response = loader()
                 captured = time.time()
                 if response.get("result") != "success":
@@ -146,9 +142,7 @@ class ReadSnapshots:
                 "hit": hit,
                 "age_seconds": round(max(0, time.time() - captured), 3),
                 "max_age_seconds": self.ttl if use_cache else 0,
-                "captured_at_utc": datetime.fromtimestamp(
-                    captured, tz=timezone.utc
-                ).isoformat(),
+                "captured_at_utc": datetime.fromtimestamp(captured, tz=UTC).isoformat(),
                 "snapshot_id": hashlib.sha256(
                     json.dumps(response, sort_keys=True).encode()
                 ).hexdigest(),

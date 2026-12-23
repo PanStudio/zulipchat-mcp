@@ -1,14 +1,6 @@
-"""Security module for ZulipChat MCP Server.
-
-Includes:
-- Safety mode context (--unsafe flag management)
-- Rate limiting
-- Input sanitization
-- Validation helpers
-"""
+"""Trust boundaries: unsafe mode, local access and the file root."""
 
 import os
-import re
 from contextvars import ContextVar
 from pathlib import Path
 
@@ -79,30 +71,3 @@ def contained_path(path: str) -> Path:
     if resolved != root and root not in resolved.parents:
         raise PathOutsideRoot(f"{path} resolves outside the file root {root}")
     return resolved
-
-
-def validate_emoji(emoji_name: str) -> bool:
-    """Validate emoji name.
-
-    Args:
-        emoji_name: Name of the emoji to validate
-
-    Returns:
-        True if valid, False otherwise
-    """
-    # Emoji names are typically alphanumeric with underscores
-    pattern = r"^[a-zA-Z0-9_]+$"
-    return bool(re.match(pattern, emoji_name)) and 0 < len(emoji_name) <= 50
-
-
-def validate_email(email: str) -> bool:
-    """Basic email validation.
-
-    Args:
-        email: Email address to validate
-
-    Returns:
-        True if valid email format, False otherwise
-    """
-    pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
-    return bool(re.match(pattern, email))

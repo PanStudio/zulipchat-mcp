@@ -6,7 +6,9 @@ from unittest.mock import MagicMock
 import pytest
 from fastmcp import Client, FastMCP
 
+from tests.payload import payload
 from zulipchat_mcp.core.client import ZulipClientWrapper
+from zulipchat_mcp.core.tool_contract import rendered
 from zulipchat_mcp.tools import messaging
 
 
@@ -51,9 +53,9 @@ async def test_cross_post_wire_preserves_markdown_and_captured_identity(monkeypa
     ]
     monkeypatch.setattr(messaging, "get_client", lambda: first)
     server = FastMCP("cross-post", tasks=False)
-    server.tool(messaging.cross_post_message)
+    server.tool(rendered(messaging.cross_post_message), output_schema=None)
     async with Client(server) as client:
-        result = (
+        result = payload(
             await client.call_tool(
                 "cross_post_message",
                 {
@@ -62,7 +64,7 @@ async def test_cross_post_wire_preserves_markdown_and_captured_identity(monkeypa
                     "add_reference": False,
                 },
             )
-        ).structured_content
+        )
     assert result["successful"] == 2
     assert [call.args for call in first.send_message.call_args_list] == [
         ("stream", "one", copied, "topic"),

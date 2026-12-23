@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import format_datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import Mock, patch
 
 import pytest
@@ -115,13 +117,43 @@ def test_principal_normalization_and_account_isolation():
         principal_key("https://user:secret@realm.invalid", "user@example.invalid")
 
 
-def test_spacing_and_deadline_are_bounded(clock):
+def limits(clock, remaining, reset=60, limit=200):
+    return response(
+        headers={
+            "X-RateLimit-Remaining": str(remaining),
+            "X-RateLimit-Limit": str(limit),
+            "X-RateLimit-Reset": str(clock.wall_time() + reset),
+        }
+    )
+
+
+def test_a_burst_is_neither_spaced_nor_refused(clock):
     budget = clock.budget()
-    assert budget.admit() is None
-    assert budget.admit(timeout=0.25)["code"] == "RATE_LIMIT_HIT"
+    budget.observe(limits(clock, 199))
+    assert [budget.admit(timeout=0) for _ in range(100)] == [None] * 100
     assert clock.sleeps == []
-    assert budget.admit(timeout=0.5) is None
-    assert clock.sleeps == [0.5]
+
+
+def test_the_last_tenth_of_the_limit_is_spread_until_the_reset(clock):
+    budget = clock.budget()
+    budget.observe(limits(clock, 20, reset=60))
+    assert [budget.admit() for _ in range(3)] == [None] * 3
+    assert clock.sleeps == pytest.approx([3.0, 3.0])
+    refused = budget.admit(timeout=1)
+    assert refused["code"] == "RATE_LIMIT_HIT"
+    assert refused["retry-after"] == pytest.approx(3.0)
+    clock.now = 60  # the server has reset the limit
+    assert [budget.admit(timeout=0) for _ in range(30)] == [None] * 30
+
+
+def test_requests_of_other_processes_count(clock):
+    """The server's count is the shared one: here another process used 180."""
+    budget = clock.budget()
+    budget.observe(limits(clock, 199))
+    assert budget.admit(timeout=0) is None
+    budget.observe(limits(clock, 10, reset=60))
+    assert budget.admit(timeout=0) is None
+    assert budget.admit(timeout=0)["code"] == "RATE_LIMIT_HIT"
 
 
 def test_json_cooldown_shared_and_not_shortened(clock):
@@ -150,47 +182,30 @@ def test_largest_json_header_and_reset_delay_wins(clock):
             },
         )
     )
-    assert budget.admit()["retry-after"] == 8
+    assert budget.admit(timeout=0)["retry-after"] == 8
 
 
 def test_retry_after_http_date_and_non_json_429(clock):
     budget = clock.budget()
     deadline = format_datetime(
-        datetime.fromtimestamp(clock.wall + 7, tz=timezone.utc), usegmt=True
+        datetime.fromtimestamp(clock.wall + 7, tz=UTC), usegmt=True
     )
     reply = response(status=429, headers={"Retry-After": deadline})
     reply.json.side_effect = ValueError("not json")
     assert budget.observe(reply)["retry-after"] == 7
-    assert budget.admit()["retry-after"] == 7
-
-
-def test_remaining_limit_reset_shape_successful_requests(clock):
-    budget = clock.budget()
-    budget.observe(
-        response(
-            headers={
-                "X-RateLimit-Remaining": "4",
-                "X-RateLimit-Limit": "2",
-                "X-RateLimit-Reset": str(clock.wall + 8),
-            }
-        )
-    )
-    assert budget.admit(timeout=2)["retry-after"] == 4
-    clock.now = 8
-    assert budget.admit() is None
-    assert budget.admit() is None
-    assert clock.sleeps == [0.5]
+    assert budget.admit(timeout=0)["retry-after"] == 7
 
 
 @pytest.mark.parametrize("bad", ["garbage", "nan", "inf", "-1", True])
 def test_malformed_retry_values_do_not_bypass_safe_429_fallback(clock, bad):
     budget = clock.budget()
     budget.observe(response({"code": "RATE_LIMIT_HIT", "retry-after": bad}, status=429))
-    assert budget.admit()["retry-after"] == 1
+    assert budget.admit(timeout=0)["retry-after"] == 1
 
 
-def test_thread_safe_single_admission_at_same_instant(clock):
+def test_concurrent_requests_share_the_last_of_the_limit(clock):
     budget = clock.budget()
+    budget.observe(limits(clock, 5))
     barrier = threading.Barrier(8)
 
     def try_admit(_):
@@ -200,20 +215,20 @@ def test_thread_safe_single_admission_at_same_instant(clock):
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(try_admit, range(8)))
     assert sum(item is None for item in results) == 1
-    assert len(clock.sleeps) == 0
 
 
-def test_response_cooldown_interrupts_spacing_wait(clock):
+def test_response_cooldown_interrupts_a_wait(clock):
     budget = clock.budget()
+    budget.observe(limits(clock, 20, reset=60))
     assert budget.admit() is None
 
     def during_sleep(delay):
         clock.sleep(delay)
-        budget.observe(response({"code": "RATE_LIMIT_HIT", "retry-after": 6}))
+        budget.observe(response({"code": "RATE_LIMIT_HIT", "retry-after": 60}))
 
     budget.sleep = during_sleep
-    assert budget.admit()["retry-after"] == 6
-    assert clock.sleeps == [0.5]
+    assert budget.admit()["retry-after"] == 60
+    assert clock.sleeps == pytest.approx([3.0])
 
 
 def test_sdk_all_query_methods_and_instance_local_hook(sdk_client):
@@ -223,7 +238,7 @@ def test_sdk_all_query_methods_and_instance_local_hook(sdk_client):
     assert client.call_endpoint(url="messages", method="POST")["result"] == "success"
     assert client.call_endpoint(url="events", method="DELETE")["result"] == "success"
     assert len(session.hooks["response"]) == 1
-    assert budget.monotonic() == 1
+    assert budget.monotonic() == 0
     assert session.request.call_count == 3
     assert requests.Session().hooks["response"] == []
 
@@ -307,4 +322,75 @@ def test_sdk_constructor_server_settings_uses_budget(clock, monkeypatch, tmp_pat
     )
     assert observed == [budget]
     assert client.retry_on_errors is False
-    assert budget.admit(timeout=0)["code"] == "RATE_LIMIT_HIT"
+
+
+class FakeZulip:
+    """A local HTTP server that drops the reply to the first send, or answers 502."""
+
+    def __init__(self, first, level):
+        fake = self
+        self.keys, self.first = [], first
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def reply(self, status, body):
+                raw = json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self):
+                settings = {"zulip_version": "14.0", "zulip_feature_level": level}
+                self.reply(200, {"result": "success", **settings})
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                fake.keys.append(self.headers.get("Idempotency-Key"))
+                if len(fake.keys) == 1 and fake.first == "drop":
+                    self.connection.close()
+                elif len(fake.keys) == 1:
+                    self.reply(502, {"result": "error", "msg": "bad gateway"})
+                else:
+                    self.reply(200, {"result": "success", "id": 7})
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.client = PoliteZulipClient(
+            email="synthetic@example.invalid",
+            api_key="synthetic",
+            site=f"http://127.0.0.1:{self.server.server_port}",
+        )
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.mark.parametrize("first", ["drop", "502"])
+def test_send_of_unknown_outcome_is_repeated_under_one_key(first, monkeypatch):
+    monkeypatch.setattr(api_budget.time, "sleep", lambda _: None)
+    zulip_server = FakeZulip(first, level=529)
+    try:
+        result = zulip_server.client.send_message({"type": "direct", "to": [1]})
+        assert result["id"] == 7
+        first_key, second_key = zulip_server.keys
+        assert first_key and first_key == second_key
+        zulip_server.client.send_message({"type": "direct", "to": [1]})
+        assert zulip_server.keys[2] not in (None, first_key)
+        zulip_server.client.call_endpoint("typing", request={"op": "start"})
+        assert zulip_server.keys[3] is None
+    finally:
+        zulip_server.close()
+
+
+def test_older_servers_never_see_a_repeated_send():
+    zulip_server = FakeZulip("drop", level=528)
+    try:
+        with pytest.raises(requests.ConnectionError):
+            zulip_server.client.send_message({"type": "direct", "to": [1]})
+        assert zulip_server.keys == [None]
+    finally:
+        zulip_server.close()

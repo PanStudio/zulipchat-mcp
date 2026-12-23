@@ -36,12 +36,10 @@ def test_config_manager_errors_and_defaults(monkeypatch) -> None:
     cm_no_creds = ConfigManager()
     assert cm_no_creds.validate_config() is False
 
-    # Provide via env again; port/debug fallbacks
+    # Provide via env again; debug from the environment
     _set_env()
-    os.environ["MCP_PORT"] = "not-an-int"
     os.environ["MCP_DEBUG"] = "true"
     cm = ConfigManager()
-    assert cm.config.port == 3000  # fallback on invalid port
     assert cm.config.debug is True
 
     # Clear bot env; has_bot_credentials should be False

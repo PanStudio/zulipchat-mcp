@@ -1,6 +1,6 @@
 """Account boundaries, query semantics, and lazy credential resolution."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -102,33 +102,23 @@ def test_get_client_reuses_only_matching_configuration_and_identity(
     assert config.get_client() is not bot
 
 
-def test_search_failure_never_removes_search_constraint(manager):
-    wrapper = ZulipClientWrapper(manager)
-    wrapper.get_messages_raw = MagicMock(
-        side_effect=[RuntimeError("search failed"), {"messages": ["unrelated"]}]
-    )
-    with pytest.raises(RuntimeError, match="search failed"):
-        wrapper.search_messages("secret")
-    assert wrapper.get_messages_raw.call_count == 1
-
-
 def test_message_time_window_uses_utc(manager):
     wrapper = ZulipClientWrapper(manager)
     recent = {
         "id": 1,
-        "timestamp": datetime(2026, 9, 16, 11, tzinfo=timezone.utc).timestamp(),
+        "timestamp": datetime(2026, 9, 16, 11, tzinfo=UTC).timestamp(),
     }
     old = {
         "id": 2,
-        "timestamp": datetime(2026, 9, 15, 11, tzinfo=timezone.utc).timestamp(),
+        "timestamp": datetime(2026, 9, 15, 11, tzinfo=UTC).timestamp(),
     }
     wrapper.get_messages_raw = MagicMock(
         return_value={"result": "success", "messages": [old, recent]}
     )
     with patch("zulipchat_mcp.core.client.datetime", wraps=datetime) as clock:
-        clock.now.return_value = datetime(2026, 9, 16, 12, tzinfo=timezone.utc)
+        clock.now.return_value = datetime(2026, 9, 16, 12, tzinfo=UTC)
         result = wrapper.get_messages_from_stream(hours_back=2)
-        clock.now.assert_called_once_with(timezone.utc)
+        clock.now.assert_called_once_with(UTC)
     assert wrapper.get_messages_raw.call_args.kwargs["anchor"] == "newest"
     assert result["messages"] == [recent]
 

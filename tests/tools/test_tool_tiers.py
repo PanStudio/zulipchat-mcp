@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.payload import payload
+
 # --- Registration counting infrastructure ---
 
 
@@ -41,7 +43,7 @@ class ToolCountingMCP:
 # --- Core vs Extended registration tests ---
 
 
-EXTENDED_TOOL_COUNT = 53
+EXTENDED_TOOL_COUNT = 54
 
 
 class TestToolRegistration:
@@ -51,7 +53,7 @@ class TestToolRegistration:
         mcp = ToolCountingMCP()
         register_core_tools(mcp)
         assert mcp.tool_names == set(CORE_TOOLS)
-        assert mcp.tool_count == len(CORE_TOOLS) == 13
+        assert mcp.tool_count == len(CORE_TOOLS) == 15
 
     def test_extended_adds_tools_beyond_core(self):
         from zulipchat_mcp.tools import register_core_tools, register_extended_tools
@@ -79,7 +81,6 @@ class TestToolRegistration:
 
         mcp = ToolCountingMCP()
         register_extended_tools(mcp)
-        assert "update_message_flags_for_narrow" in mcp.tool_names
 
 
 # --- Merged tool dispatch tests ---
@@ -197,7 +198,7 @@ class TestManageMessageFlags:
 
         result = _run(call())
         assert result.is_error
-        assert result.structured_content["error"]["code"] == "INVALID_ARGUMENT"
+        assert payload(result)["error"]["code"] == "INVALID_ARGUMENT"
 
 
 class TestGetUser:

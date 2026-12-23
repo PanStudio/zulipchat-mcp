@@ -5,7 +5,7 @@ Direct mapping to API without unnecessary complexity.
 """
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import Field
@@ -218,21 +218,16 @@ async def delete_scheduled_message(
 
 
 def _timestamp(value: datetime | str) -> int:
-    # Python 3.10 fromisoformat rejects a trailing Z.
-    when = (
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if isinstance(value, str)
-        else value
-    )
+    when = datetime.fromisoformat(value) if isinstance(value, str) else value
     if when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
+        when = when.replace(tzinfo=UTC)
     return int(when.timestamp())
 
 
 def _iso(timestamp: Any) -> str | None:
     if not isinstance(timestamp, (int, float)):
         return None
-    return datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
+    return datetime.fromtimestamp(timestamp, UTC).isoformat()
 
 
 Reminder = Annotated[int, Field(gt=0, description="Reminder ID from get_reminders.")]

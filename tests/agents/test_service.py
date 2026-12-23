@@ -52,11 +52,93 @@ def test_a_uvx_environment_is_refused(systemd, monkeypatch):
 
 def test_launchd_plist_keeps_the_bridge_alive_with_the_shell_path():
     plist = plistlib.loads(service.render_launchd(["/py", "-m", "x", "run"], "/a:/b"))
-    assert plist["Label"] == "io.github.panstudio.zulipchat-mcp-agents"
+    assert plist["Label"] == "io.github.panmorphic.zulipchat-mcp-agents"
     assert plist["ProgramArguments"] == ["/py", "-m", "x", "run"]
     assert plist["EnvironmentVariables"] == {"PATH": "/a:/b"}
     assert plist["RunAtLoad"] is True
     assert plist["KeepAlive"] == {"SuccessfulExit": False}
+
+
+FAKE_LAUNCHCTL = """#!/bin/sh
+# Loaded services are files in $FAKE_LAUNCHD; `stuck` makes bootout fail.
+echo "$@" >> "$FAKE_LAUNCHD/calls"
+verb=$1
+case $verb in
+  bootstrap) touch "$FAKE_LAUNCHD/$(basename "$3" .plist)"; exit 0 ;;
+  kickstart) name=${3##*/} ;;
+  *) name=${2##*/} ;;
+esac
+[ -e "$FAKE_LAUNCHD/$name" ] || { echo "Could not find service" >&2; exit 113; }
+[ "$verb" != bootout ] || [ -e "$FAKE_LAUNCHD/stuck" ] || rm "$FAKE_LAUNCHD/$name"
+"""
+
+
+@pytest.fixture
+def launchd(monkeypatch, tmp_path):
+    """macOS with a fake launchctl; returns install(label) and loaded()."""
+    state, tools = tmp_path / "launchd", tmp_path / "bin"
+    state.mkdir()
+    tools.mkdir()
+    (tools / "launchctl").write_text(FAKE_LAUNCHCTL)
+    (tools / "launchctl").chmod(0o755)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(service.time, "sleep", lambda _: None)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("FAKE_LAUNCHD", str(state))
+    monkeypatch.setenv("PATH", f"{tools}:/usr/bin:/bin")
+    agents = tmp_path / "Library/LaunchAgents"
+    agents.mkdir(parents=True)
+
+    class Mac:
+        directory = state
+
+        def add(self, label):
+            (agents / f"{label}.plist").write_text("old")
+            (state / label).touch()
+
+        def loaded(self):
+            return sorted(p.name for p in state.glob("io.github.*"))
+
+        def plists(self):
+            return sorted(p.stem for p in agents.iterdir())
+
+        def calls(self):
+            return (state / "calls").read_text()
+
+    return Mac()
+
+
+@pytest.mark.parametrize(
+    "old", [(), service.OLD_LABELS[:1], service.OLD_LABELS[1:], service.OLD_LABELS]
+)
+def test_macos_install_replaces_a_service_under_an_older_label(launchd, old):
+    for label in old:
+        launchd.add(label)
+    note = service.install()
+    assert launchd.loaded() == launchd.plists() == [service.LABEL]
+    assert note.count("Replaced the older service") == len(old)
+    service.install()  # again, over itself
+    assert launchd.loaded() == launchd.plists() == [service.LABEL]
+
+
+@pytest.mark.parametrize("label", [service.LABEL, *service.OLD_LABELS])
+def test_macos_commands_find_the_service_under_any_label(launchd, label):
+    assert service.status()[0] == 1 and "No service" in service.uninstall()
+    launchd.add(label)
+    assert service.installed() and service.status()[0] == 0
+    service.restart()
+    assert f"kickstart -k gui/{service.os.getuid()}/{label}" in launchd.calls()
+    assert label in service.uninstall()
+    assert launchd.loaded() == launchd.plists() == [] and not service.installed()
+
+
+def test_macos_keeps_the_file_of_a_service_that_will_not_stop(launchd):
+    old = service.OLD_LABELS[0]
+    launchd.add(old)
+    (launchd.directory / "stuck").touch()
+    with pytest.raises(service.ServiceError, match="still running"):
+        service.install()
+    assert launchd.loaded() == launchd.plists() == [old]
 
 
 def test_other_platforms_are_told_to_keep_run_open(monkeypatch):

@@ -1,4 +1,4 @@
-name: Publish to PyPI
+name: Publish
 
 on:
   release:
@@ -6,7 +6,7 @@ on:
 
 jobs:
   publish:
-    name: Build, Verify & Publish
+    name: PyPI
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -27,23 +27,6 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked --python 3.12
-
-      - name: Verify versions match release tag
-        run: |
-          TAG="${GITHUB_REF#refs/tags/v}"
-          PKG=$(grep '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/')
-          INIT=$(grep '__version__ = ' src/zulipchat_mcp/__init__.py | sed 's/__version__ = "\(.*\)"/\1/')
-          echo "Git tag: $TAG"
-          echo "pyproject.toml: $PKG"
-          echo "__init__.py: $INIT"
-          if [ "$TAG" != "$PKG" ]; then
-            echo "::error::Tag v$TAG does not match pyproject.toml version $PKG"
-            exit 1
-          fi
-          if [ "$TAG" != "$INIT" ]; then
-            echo "::error::Tag v$TAG does not match __init__.py version $INIT"
-            exit 1
-          fi
 
       - name: Release metadata and companion-command checks
         run: uv run python scripts/release_preflight.py --version "${GITHUB_REF#refs/tags/v}" --allow-existing-tag
@@ -82,3 +65,44 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+
+  registry:
+    name: MCP Registry
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # The registry accepts GitHub's OIDC token for io.github.panmorphic
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.41
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download and verify mcp-publisher
+        run: |
+          archive=mcp-publisher_linux_amd64.tar.gz
+          url="https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION"
+          curl -fsSLO "$url/$archive"
+          curl -fsSLO "$url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+
+      - name: Wait for the version on PyPI
+        timeout-minutes: 10
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/v}"
+          until curl -fsS -o /dev/null "https://pypi.org/pypi/zulipchat-mcp/$VERSION/json"; do sleep 15; done
+
+      - name: Publish server.json
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

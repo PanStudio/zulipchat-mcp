@@ -734,7 +734,7 @@ async def test_agent_text_is_posted_without_live_mentions_or_secrets(
         dm(
             320,
             "ping @**all** and @**Ada Lovelace|12** and @*devs*, keep @_**Bo**\n"
-            "```\n@**all** in code\n```\n"
+            "```spoiler look\n@**all** in a spoiler\n```\n"
             "anthropic-value-0123456789 deploy-value-0123456789 "
             "BotKey0123456789BotKey0123456789 ghp_" + "a" * 36 + "\n"
             "key = OwnerKey0123456789OwnerKey012345\n"
@@ -743,7 +743,7 @@ async def test_agent_text_is_posted_without_live_mentions_or_secrets(
     )
     (_, _, body, _), *_ = await posted(client, 1)
     assert "@_**all** and @_**Ada Lovelace|12** and @_*devs*, keep @_**Bo**" in body
-    assert "```\n@**all** in code\n```" in body
+    assert "@_**all** in a spoiler" in body  # Zulip notifies from inside a spoiler
     for secret in ("anthropic-value", "deploy-value", "BotKey", "ghp_", "OwnerKey"):
         assert secret not in body
     assert "PRIVATE KEY" not in body and body.count("[redacted]") >= 6

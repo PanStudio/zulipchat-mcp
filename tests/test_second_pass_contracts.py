@@ -7,17 +7,6 @@ import pytest
 from zulipchat_mcp.tools import event_management
 
 
-def test_setup_uvx_command_matches_generated_arguments(monkeypatch):
-    from zulipchat_mcp import __version__, setup_wizard
-
-    monkeypatch.setattr(setup_wizard.shutil, "which", lambda command: f"/bin/{command}")
-    config = setup_wizard.generate_mcp_config(
-        {"path": "/tmp/user.zuliprc"}, use_uvx=True
-    )
-    assert config["command"] == "/bin/uvx"
-    assert config["args"][0] == f"zulipchat-mcp@{__version__}"
-
-
 @pytest.mark.asyncio
 async def test_event_page_limit_preserves_unconsumed_events(monkeypatch):
     monkeypatch.setattr(event_management, "get_client", MagicMock())

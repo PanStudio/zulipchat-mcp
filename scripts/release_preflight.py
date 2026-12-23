@@ -182,7 +182,7 @@ def _check_uvx_package_sources() -> CheckResult:
     )
     paths = list(ROOT.glob("*.md"))
     extensions = {".md", ".rst", ".sh", ".json", ".jsonc", ".toml", ".yml", ".yaml"}
-    for directory in ("docs", "integrations", "src/zulipchat_mcp/skills"):
+    for directory in ("docs", "plugins", "pancode", "src/zulipchat_mcp/skills"):
         paths.extend(
             path
             for path in (ROOT / directory).rglob("*")
@@ -223,20 +223,20 @@ def _check_git_clean() -> CheckResult:
     return CheckResult("Git working tree is clean", passed, detail)
 
 
-def _check_integration_versions(version: str) -> CheckResult:
+def _check_plugin_versions(version: str) -> CheckResult:
     failures = []
     paths = [
-        *(ROOT / "integrations").rglob("*.json"),
+        *(ROOT / "plugins").rglob("*.json"),
         *(ROOT / "pancode").rglob("*.json"),
     ]
     for path in paths:
-        if path.name not in {"catalog.json", "package-metadata.json", "plugin.json"}:
+        if path.name != "plugin.json":
             continue
         payload = json.loads(_read_text(path))
         if "version" in payload and payload["version"] != version:
             failures.append(str(path.relative_to(ROOT)))
     return CheckResult(
-        "Integration package versions match",
+        "Plugin versions match",
         not failures,
         ", ".join(failures) if failures else version,
     )
@@ -286,7 +286,7 @@ def main() -> None:
     results.append(_check_changelog(args.version))
     results.append(_check_required_scripts())
     results.append(_check_uvx_package_sources())
-    results.append(_check_integration_versions(args.version))
+    results.append(_check_plugin_versions(args.version))
 
     if args.allow_dirty:
         results.append(

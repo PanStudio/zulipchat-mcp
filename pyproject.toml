@@ -4,15 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zulipchat-mcp"
-version = "0.8.3"
-description = "MCP server that connects Claude Code, Codex, PanCode and other MCP clients to Zulip Chat: read, search, send and summarize, with a read-only mode."
+version = "0.9.0"
+description = "MCP server for Zulip: read, search and send messages from Claude Code, Codex, Copilot and other clients, with read-only and public-only modes."
 authors = [
     {name = "Anthony Kougkas"},
 ]
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = [
     "mcp",
     "model-context-protocol",
@@ -36,18 +36,15 @@ classifiers = [
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Communications :: Chat",
     "Topic :: Software Development :: Libraries :: Python Modules",
-    "Topic :: Communications :: Conferencing",
-    "Topic :: System :: Monitoring",
 ]
 dependencies = [
-    "fastmcp[tasks]>=4.1.4,<5",
+    "fastmcp[tasks]>=4.2.11,<5",
     "mcp-types>=2.2.0,<3",
     "httpx>=0.28.0",
     "pydantic>=2.11.0",
@@ -59,12 +56,10 @@ dependencies = [
     "cryptography>=50.0.0",
     "httpx2>=2.12.0",
     "pyjwt>=2.13.0",
-    "authlib>=1.9.1",
     "joserfc>=1.7.6",
     "certifi>=2026.10.18",
     "urllib3>=2.7.0",
     "pyyaml>=6.0.3",
-    "tomli>=2.5.0; python_version < '3.11'",
     "tomli-w>=1.2.0",
 ]
 
@@ -91,11 +86,11 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/PanStudio/zulipchat-mcp"
-Documentation = "https://github.com/PanStudio/zulipchat-mcp#readme"
-Repository = "https://github.com/PanStudio/zulipchat-mcp.git"
-Issues = "https://github.com/PanStudio/zulipchat-mcp/issues"
-Changelog = "https://github.com/PanStudio/zulipchat-mcp/releases"
+Homepage = "https://github.com/panmorphic/zulipchat-mcp"
+Documentation = "https://github.com/panmorphic/zulipchat-mcp/tree/main/docs"
+Repository = "https://github.com/panmorphic/zulipchat-mcp.git"
+Issues = "https://github.com/panmorphic/zulipchat-mcp/issues"
+Changelog = "https://github.com/panmorphic/zulipchat-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 zulipchat-mcp = "zulipchat_mcp.server:main"
@@ -110,12 +105,10 @@ packages = ["src/zulipchat_mcp"]
 package = true
 managed = true
 
-[tool.uv.sources]
-
 # Tool configurations
 [tool.black]
 line-length = 88
-target-version = ['py310']
+target-version = ['py311']
 include = '\.pyi?$'
 extend-exclude = '''
 /(
@@ -132,7 +125,7 @@ extend-exclude = '''
 '''
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 88
 
 [tool.ruff.lint]
@@ -155,7 +148,7 @@ ignore = [
 "__init__.py" = ["F401"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 check_untyped_defs = true
 disallow_any_generics = true
 disallow_incomplete_defs = true
@@ -204,31 +197,6 @@ markers = [
 
 [tool.coverage.run]
 source = ["src/zulipchat_mcp"]
-# omit = [
-#   # Entry points and server setup (hard to unit test)
-#   "src/zulipchat_mcp/server.py",
-#   "src/zulipchat_mcp/config.py",
-#   "src/zulipchat_mcp/setup_wizard.py",
-#   # Integrations and background services (external dependencies)
-#   "src/zulipchat_mcp/integrations/*",
-#   "src/zulipchat_mcp/services/*",
-#   # Core infrastructure (requires live Zulip connection)
-#   "src/zulipchat_mcp/core/client.py",
-#   "src/zulipchat_mcp/core/cache.py",
-#   "src/zulipchat_mcp/core/agent_tracker.py",
-#   "src/zulipchat_mcp/core/service_manager.py",
-#   "src/zulipchat_mcp/core/commands/*",
-#   # Utilities with external dependencies
-#   "src/zulipchat_mcp/utils/database*",
-#   "src/zulipchat_mcp/utils/logging.py",
-#   "src/zulipchat_mcp/utils/health.py",
-#   # Tool modules (require mocked Zulip client for full coverage)
-#   "src/zulipchat_mcp/tools/*.py",
-#   # Core modules
-#   "src/zulipchat_mcp/core/exceptions.py",
-#   "src/zulipchat_mcp/core/identity.py",
-#   "src/zulipchat_mcp/core/validation/*",
-# ]
 
 [tool.coverage.report]
 exclude_lines = [

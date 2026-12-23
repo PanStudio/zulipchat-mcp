@@ -3,9 +3,7 @@
 The [mock-backed integration check](#repeat-the-mock-backed-integration-check)
 drives a built PanCode CLI against this server and a mock Zulip: the project
 export, launch trust, surface approval, and real tool calls through
-`uvx zulipchat-mcp@X.Y.Z`. An earlier live experiment against a real
-organization, with tools since removed, is described in
-[live read-only use](../testing/pancode-live-readonly.md).
+`uvx zulipchat-mcp@X.Y.Z`.
 
 PanCode loads MCP tools lazily through its `gateway` tool, so the number of
 tools costs little; what costs tokens is calls per task and result size. This
@@ -32,7 +30,7 @@ servers:
   - id: zulipchat
     command: uvx
     args:
-      - zulipchat-mcp@0.8.3
+      - zulipchat-mcp@X.Y.Z
       - --zulip-config-file
       - /absolute/path/to/.zuliprc
       - --extended-tools
@@ -168,9 +166,8 @@ The repository's `pancode/` directory is its Agent Plugin: an Agent Plugins
 1.0.0 package whose `plugin.json` declares `extensions["dev.pancode"]` and
 whose `mcp.json` carries PanCode's `timeoutMs` and `toolActionClasses`. It
 names `~/.zuliprc`, which the server expands itself, so it holds no user path.
-`scripts/sync_integration_templates.py` regenerates it from the exporter, and
-its `--check` fails on any stale, missing or extra file. It is the only
-checked-in copy of the `zulipchat` Agent Skill outside the Python package. The
+`scripts/sync_plugins.py` regenerates it from the exporter, and
+its `--check` fails on any stale, missing or extra file. The
 hub lists it as the community pack `plugin:zulipchat`. To install it from a
 checkout:
 
@@ -213,7 +210,7 @@ pancode mcp trust zulipchat-read --surface
 ```
 
 It runs the server with `--tool-profile read-only --ephemeral-state`, which
-registers and permits only the 21 read tools and keeps read caches in memory.
+registers and permits only the read tools and keeps read caches in memory.
 A worker recipe names the exact capabilities it may call, such as
 `mcp_zulipchat-read__search_messages`, and uses `capabilityClass: read-only`.
 

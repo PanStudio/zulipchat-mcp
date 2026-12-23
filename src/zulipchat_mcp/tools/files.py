@@ -12,7 +12,7 @@ import os
 import stat
 from base64 import b64decode, b64encode
 from binascii import Error as Base64Error
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import unquote, urlparse, urlunparse
@@ -21,6 +21,7 @@ from pydantic import Field
 
 from ..config import get_client
 from ..core.errors import api_error, internal_error, tool_error
+from ..core.policy import policy
 from ..core.security import (
     PathOutsideRoot,
     contained_path,
@@ -312,9 +313,6 @@ async def upload_file(
         str | None,
         Field(max_length=255, description="MIME type; guessed from filename."),
     ] = None,
-    chunk_size: Annotated[
-        int, Field(ge=1, description="Unused; accepted for compatibility.")
-    ] = 1048576,
     stream: Annotated[
         str | None,
         Field(
@@ -419,7 +417,7 @@ async def upload_file(
             "file_size": validation["metadata"]["size"],
             "mime_type": mime_type,
             "hash": validation["metadata"]["hash"],
-            "upload_timestamp": datetime.now(timezone.utc).isoformat(),
+            "upload_timestamp": datetime.now(UTC).isoformat(),
         }
 
         if validation["warnings"]:
@@ -516,6 +514,12 @@ async def download_file(
     ] = None,
 ) -> dict[str, Any]:
     """Resolve a Zulip file's download URL, or save the file to a new local path."""
+    if policy.public_only:
+        return tool_error(
+            "This server reads public channels only (--public-only); a file may "
+            "come from a private conversation",
+            "PUBLIC_ONLY",
+        )
     client = get_client()
     try:
         download_url = await asyncio.to_thread(_resolve_file_url, client, file_id)

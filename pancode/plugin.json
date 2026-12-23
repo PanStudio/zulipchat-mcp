@@ -1,13 +1,13 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "zulipchat",
-  "version": "0.8.3",
-  "description": "Zulip messaging and search, and hand-off to Zulip agent bots.",
+  "version": "0.9.0",
+  "description": "Read, search and send Zulip messages, and catch up on what is unread.",
   "author": {
     "name": "Anthony Kougkas"
   },
-  "homepage": "https://github.com/PanStudio/zulipchat-mcp",
-  "repository": "https://github.com/PanStudio/zulipchat-mcp",
+  "homepage": "https://github.com/panmorphic/zulipchat-mcp",
+  "repository": "https://github.com/panmorphic/zulipchat-mcp",
   "license": "MIT",
   "keywords": [
     "zulip",

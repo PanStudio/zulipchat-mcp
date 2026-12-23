@@ -239,7 +239,7 @@ class Progress:
         """Wait up to seconds; True as soon as the turn has ended."""
         try:
             await asyncio.wait_for(self.ended.wait(), seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return False
         return True
 
@@ -362,7 +362,7 @@ class AgentBridge:
             try:
                 await asyncio.wait_for(self._stop.wait(), delay)
                 return
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 delay = min(delay * 2, longest)
         profile, self.owner_id = found
         self.bot_id, self.bot_name = profile["user_id"], profile.get("full_name")

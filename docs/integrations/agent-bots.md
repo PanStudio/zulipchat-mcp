@@ -17,7 +17,7 @@ meet at two points: the bridge gives each agent this MCP server for
 bridge.
 
 Any agent that speaks ACP works; the bridge needs only its launch command.
-Status: new in v0.8.0. The bridge is tested with a fake ACP agent and a mocked
+The bridge is tested with a fake ACP agent and a mocked
 Zulip client, and in live use against a real Zulip organization with PanCode
 as the agent. Real Claude Code (`claude-agent-acp`) turns were run
 through it with a mocked Zulip. OpenCode and Goose were probed for start,
@@ -219,7 +219,7 @@ after editing an agent file, run `service install` again to restart it.
 `service install` writes a systemd user unit on Linux and WSL
 (`~/.config/systemd/user/zulipchat-mcp-agents.service`; WSL needs systemd
 enabled in `/etc/wsl.conf`) or a launchd agent on macOS
-(`~/Library/LaunchAgents/io.github.panstudio.zulipchat-mcp-agents.plist`, logs
+(`~/Library/LaunchAgents/io.github.panmorphic.zulipchat-mcp-agents.plist`, logs
 in `~/Library/Logs/zulipchat-mcp-agents.log`). Native Windows has no service;
 keep `run` open. The service runs the interpreter that installed it, so install
 with `uv tool install`; it refuses a temporary `uvx` environment. It records
@@ -332,8 +332,7 @@ teleport_chat(agent, message, session_id=None, cwd=None)
 The agent bot named `agent` DMs its owner `message`. When the owner replies in
 that DM, the bridge resumes `session_id` if given and supported, and otherwise
 starts a fresh session in `cwd` (default: the file's `cwd`, which must lie in
-`allowed_dirs`). The bridge must be running to answer. Errors are listed in
-the [Agents API](../api-reference/agents.md#agent-bots).
+`allowed_dirs`). The bridge must be running to answer.
 
 ## What you are trusting
 

@@ -45,7 +45,7 @@ def test_json_command_arrays_require_source_before_companion(
     tmp_path, monkeypatch, args, passes
 ):
     monkeypatch.setattr(release_preflight, "ROOT", tmp_path)
-    templates = tmp_path / "integrations" / "test"
+    templates = tmp_path / "plugins" / "test"
     templates.mkdir(parents=True)
     (templates / "mcp.json").write_text(
         json.dumps({"mcpServers": {"zulipchat": {"command": "uvx", "args": args}}})
@@ -53,11 +53,11 @@ def test_json_command_arrays_require_source_before_companion(
     assert release_preflight._check_uvx_package_sources().passed is passes
 
 
-def test_integration_versions_cover_the_pancode_pack(tmp_path, monkeypatch):
+def test_plugin_versions_cover_the_pancode_pack(tmp_path, monkeypatch):
     monkeypatch.setattr(release_preflight, "ROOT", tmp_path)
-    (tmp_path / "integrations").mkdir()
+    (tmp_path / "plugins").mkdir()
     (tmp_path / "pancode").mkdir()
     (tmp_path / "pancode" / "plugin.json").write_text('{"version": "0.8.0"}')
-    result = release_preflight._check_integration_versions("0.8.1")
+    result = release_preflight._check_plugin_versions("0.8.1")
     assert not result.passed
     assert result.detail == "pancode/plugin.json"

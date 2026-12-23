@@ -5,15 +5,29 @@ Direct mapping to add/remove reaction APIs.
 """
 
 import asyncio
-import re
 from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
 from ..config import get_client
-from ..core.emoji_registry import validate_emoji_for_agent
 from ..core.errors import api_error, internal_error, tool_error
 from .params import MessageId
+
+# Reactions an agent may add; taking back any of its own is allowed.
+APPROVED_EMOJI = (
+    "thumbs_up",
+    "heart",
+    "rocket",
+    "fire",
+    "tada",
+    "check_mark",
+    "warning",
+    "thinking",
+    "bulb",
+    "wrench",
+    "star",
+    "zap",
+)
 
 EmojiName = Annotated[
     str,
@@ -21,8 +35,7 @@ EmojiName = Annotated[
         min_length=1,
         max_length=50,
         pattern=r"^[a-zA-Z0-9_]+$",
-        description="Emoji name. Adding accepts only thumbs_up, heart, rocket, "
-        "fire, tada, check_mark, warning, thinking, bulb, wrench, star, zap.",
+        description=f"Emoji name. Adding accepts only {', '.join(APPROVED_EMOJI)}.",
     ),
 ]
 EmojiCode = Annotated[
@@ -33,12 +46,6 @@ ReactionType = Annotated[
     Literal["unicode_emoji", "realm_emoji", "zulip_extra_emoji"],
     Field(description="Kind of emoji named by emoji_name."),
 ]
-
-
-def validate_emoji(emoji_name: str) -> bool:
-    """Validate emoji name against injection."""
-    pattern = r"^[a-zA-Z0-9_]+$"
-    return bool(re.match(pattern, emoji_name)) and 0 < len(emoji_name) <= 50
 
 
 async def add_reaction(
@@ -61,10 +68,11 @@ async def add_reaction(
             hint="Find a valid message ID with search_messages.",
         )
 
-    is_valid, error_msg = validate_emoji_for_agent(emoji_name)
-    if not is_valid:
+    if emoji_name not in APPROVED_EMOJI:
         return tool_error(
-            error_msg, "INVALID_EMOJI_NAME", hint="Use one of the approved emoji."
+            f"Emoji '{emoji_name}' is not approved",
+            "INVALID_EMOJI_NAME",
+            hint=f"Use one of: {', '.join(APPROVED_EMOJI)}.",
         )
 
     client = get_client()
@@ -106,9 +114,6 @@ async def remove_reaction(
     """Remove emoji reaction from message with validation."""
     if not isinstance(message_id, int) or message_id <= 0:
         return tool_error("Invalid message ID")
-
-    if not validate_emoji(emoji_name):
-        return tool_error(f"Invalid emoji name: '{emoji_name}'")
 
     client = get_client()
 

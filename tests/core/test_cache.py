@@ -68,13 +68,7 @@ class TestMessageCache:
         """Test clearing all items."""
         cache.set("k", "v")
         cache.clear()
-        assert cache.size() == 0
-
-    def test_size(self, cache):
-        """Test size method."""
-        cache.set("k1", "v1")
-        cache.set("k2", "v2")
-        assert cache.size() == 2
+        assert cache.get("k") is None
 
 
 class TestStreamCache:

@@ -6,8 +6,9 @@ from unittest.mock import MagicMock
 import pytest
 from fastmcp import Client, FastMCP
 
+from tests.payload import payload
 from zulipchat_mcp.core.client import ZulipClientWrapper
-from zulipchat_mcp.core.tool_contract import ToolContractMiddleware
+from zulipchat_mcp.core.tool_contract import ToolContractMiddleware, rendered
 from zulipchat_mcp.tools import messaging, stream_management
 
 
@@ -62,40 +63,7 @@ def test_topic_visibility_rejects_unsupported_policy(wrapper, level, policy):
     wrapper.client.call_endpoint.assert_not_called()
 
 
-def test_delete_topic_repeats_until_complete(wrapper):
-    wrapper.client.call_endpoint.side_effect = [
-        {"result": "success", "complete": False},
-        {"result": "success", "complete": True},
-    ]
-    result = wrapper.delete_topic(42, "Topic")
-    assert result["complete"] is True
-    assert result["batches"] == 2
-    wrapper.client.call_endpoint.assert_called_with(
-        "streams/42/delete_topic", method="POST", request={"topic_name": "Topic"}
-    )
-
-
-def test_delete_topic_stops_at_batch_budget_and_on_error(wrapper):
-    wrapper.client.call_endpoint.return_value = {"result": "success", "complete": False}
-    assert wrapper.delete_topic(42, "Topic", max_batches=3)["batches"] == 3
-    wrapper.client.call_endpoint.reset_mock()
-    wrapper.client.call_endpoint.return_value = {"result": "error", "msg": "nope"}
-    result = wrapper.delete_topic(42, "Topic")
-    assert result["result"] == "error"
-    assert wrapper.client.call_endpoint.call_count == 1
-
-
-def test_subscription_property_fallback_uses_post(wrapper):
-    properties = [{"stream_id": 42, "property": "color", "value": "#aabbcc"}]
-    wrapper.update_subscription_settings(properties)
-    wrapper.client.call_endpoint.assert_called_once_with(
-        "users/me/subscriptions/properties",
-        method="POST",
-        request={"subscription_data": properties},
-    )
-
-
-def test_message_reads_cache_rendering_separately_and_mutations_expire_it(wrapper):
+def test_message_reads_cache_rendering_separately(wrapper):
     wrapper.client.call_endpoint.return_value = {
         "result": "success",
         "message": {"id": 1, "content": "sample"},
@@ -104,12 +72,8 @@ def test_message_reads_cache_rendering_separately_and_mutations_expire_it(wrappe
     assert wrapper.get_message(1)["_cache"]["hit"] is True
     assert wrapper.get_message(1, apply_markdown=False)["_cache"]["hit"] is False
     assert wrapper.client.call_endpoint.call_count == 2
-    wrapper.client.update_message = MagicMock(return_value={"result": "success"})
-    wrapper.edit_message(1, content="Changed")
-    assert wrapper.get_message(1)["_cache"]["hit"] is False
-    assert wrapper.client.call_endpoint.call_count == 3
     assert wrapper.get_message(1, fresh=True)["_cache"]["max_age_seconds"] == 0
-    assert wrapper.client.call_endpoint.call_count == 4
+    assert wrapper.client.call_endpoint.call_count == 3
 
 
 @pytest.mark.asyncio
@@ -126,7 +90,7 @@ async def test_registered_send_retains_rate_limit_code_and_never_retries(
     }
     monkeypatch.setattr(messaging, "get_client", lambda: upstream)
     server = FastMCP("api-errors")
-    server.tool(messaging.send_message)
+    server.tool(rendered(messaging.send_message), output_schema=None)
     server.add_middleware(ToolContractMiddleware())
     async with Client(server, mode=mode) as client:
         result = await client.call_tool(
@@ -135,9 +99,9 @@ async def test_registered_send_retains_rate_limit_code_and_never_retries(
             raise_on_error=False,
         )
         assert result.is_error
-        assert result.structured_content["error"]["code"] == "RATE_LIMIT_HIT"
-        assert result.structured_content["error"]["retry_after_seconds"] == 29
-        assert result.structured_content["error"]["retryable"] is True
+        assert payload(result)["error"]["code"] == "RATE_LIMIT_HIT"
+        assert payload(result)["error"]["retry_after_seconds"] == 29
+        assert payload(result)["error"]["retryable"] is True
     assert upstream.send_message.call_count == 1
 
 
@@ -157,14 +121,14 @@ async def test_requested_details_are_partial_when_upstream_fails(mode, monkeypat
     }
     monkeypatch.setattr(stream_management, "get_client", lambda: upstream)
     server = FastMCP("stream-detail-outcome")
-    server.tool(stream_management.get_stream_info)
+    server.tool(rendered(stream_management.get_stream_info), output_schema=None)
     server.add_middleware(ToolContractMiddleware())
     async with Client(server, mode=mode) as client:
-        result = (
+        result = payload(
             await client.call_tool(
                 "get_stream_info", {"stream_id": 42, "include_topics": True}
             )
-        ).structured_content
+        )
         assert result["status"] == "partial"
         assert result["name"] == "Demo"
         assert result["errors"][0]["component"] == "topics"

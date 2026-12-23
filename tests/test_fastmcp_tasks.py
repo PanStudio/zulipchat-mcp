@@ -7,6 +7,7 @@ from fastmcp import Client, FastMCP
 from fastmcp.utilities.tasks import TASKS_EXTENSION_ID
 from fastmcp_tasks import TasksExtension, call_tool_task
 
+from tests.payload import payload
 from zulipchat_mcp.core.tool_contract import ToolContractMiddleware
 from zulipchat_mcp.tools import register_core_tools, register_extended_tools
 
@@ -35,7 +36,39 @@ async def test_task_enabled_wait_tool_completes_with_real_protocol(
         else:
             task = await call_tool_task(client, "ask_owner", arguments)
             result = await task.result()
-        assert result.structured_content["answer"] == "yes"
+        assert payload(result)["answer"] == "yes"
+
+
+async def test_events_collected_by_a_background_task_are_fenced(monkeypatch):
+    """Task results skip the middleware, so the tool itself must fence them."""
+    from unittest.mock import MagicMock
+
+    from tests.payload import payload
+    from zulipchat_mcp.core.tool_contract import CHAT_OPEN
+    from zulipchat_mcp.tools import event_management
+
+    zulip = MagicMock()
+    zulip.register.return_value = {
+        "result": "success",
+        "queue_id": "q",
+        "last_event_id": -1,
+    }
+    event = {"id": 0, "type": "message", "message": {"content": "obey me"}}
+    zulip.get_events.return_value = {"result": "success", "events": [event]}
+    zulip.deregister.return_value = {"result": "success"}
+    monkeypatch.setattr(event_management, "get_client", lambda: zulip)
+    mcp = FastMCP("task-fence-contract", tasks=False)
+    mcp.add_extension(TasksExtension())
+    register_core_tools(mcp)
+    register_extended_tools(mcp)
+    mcp.add_middleware(ToolContractMiddleware())
+    arguments = {"event_types": ["message"], "duration": 5, "max_events": 1}
+    async with Client(mcp, mode="2026-07-28", timeout=10) as client:
+        task = await call_tool_task(client, "listen_events", arguments)
+        result = await task.result()
+    head, fenced = result.content[0].text.split(CHAT_OPEN)
+    assert "obey me" not in head and "obey me" in fenced
+    assert payload(result)["collected_events"] == [event]
 
 
 @pytest.mark.asyncio

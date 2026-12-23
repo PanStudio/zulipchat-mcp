@@ -6,9 +6,9 @@ license: MIT
 
 Tool names may carry a host prefix; use the discovered name. `server_info`
 shows the account, identities, active profile and enabled tools. The default
-profile has 13 core tools; `--extended-tools` adds the rest of the Zulip API.
-The `read-only` profile cannot be widened by retrying,
-changing the sender, or a one-call host approval. On a policy denial, stop and
+profile has the core tools; `--extended-tools` adds the rest of the Zulip API.
+The `read-only` profile and the `limits` in `server_info` cannot be widened by
+retrying, changing the sender, or a one-call host approval. On a policy denial, stop and
 explain; distinguish it from a transient failure or invalid arguments.
 
 ## Sending
@@ -25,6 +25,8 @@ as the agent. Never claim to have inspected files, systems or data you did not.
 
 ## Reading
 
+For "what did I miss", call `catch_up`: unread messages by conversation, direct
+messages and mentions first. For a pasted Zulip link, call `open_link(url)`.
 `search_messages(stream=..., topic=...)` with no query reads a thread's latest
 messages. Filters combine: `query`, `sender` (name or email), `last_hours`,
 `after_time`/`before_time` as ISO 8601, `is_unread`, `is_mentioned`,

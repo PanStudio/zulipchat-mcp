@@ -63,12 +63,10 @@ class ZulipConfig:
     site: str | None
     config_file: str | None = None
     debug: bool = False
-    port: int = 3000
     # Bot credentials for AI agents
     bot_email: str | None = None
     bot_api_key: str | None = None
     bot_name: str = "Claude Code"
-    bot_avatar_url: str | None = None
     bot_config_file: str | None = None
 
 
@@ -154,7 +152,6 @@ class ConfigManager:
 
         # Optional settings
         final_debug = self._get_debug() if cli_debug is None else cli_debug
-        final_port = self._get_port()
 
         return ZulipConfig(
             email=self._env("ZULIP_EMAIL"),
@@ -164,7 +161,6 @@ class ConfigManager:
                 str(Path(final_config_file).expanduser()) if final_config_file else None
             ),
             debug=final_debug,
-            port=final_port,
             bot_email=self._env("ZULIP_BOT_EMAIL"),
             bot_api_key=self._env("ZULIP_BOT_API_KEY"),
             bot_config_file=(
@@ -220,13 +216,6 @@ class ConfigManager:
         """Get debug mode setting."""
         debug_str = os.getenv("MCP_DEBUG", "false").lower()
         return debug_str in ("true", "1", "yes", "on")
-
-    def _get_port(self) -> int:
-        """Get MCP server port."""
-        try:
-            return int(os.getenv("MCP_PORT", "3000"))
-        except ValueError:
-            return 3000
 
     def validate_config(self) -> bool:
         """Validate that configuration is present."""
